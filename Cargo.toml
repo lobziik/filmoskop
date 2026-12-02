@@ -1,0 +1,12 @@
+# Host-side workspace: target-independent crates that build and test on the host.
+# `firmware` is a separate workspace: it is built for riscv32imafc-esp-espidf
+# with build-std, which must not leak into host builds and tests.
+[workspace]
+resolver = "3"
+members = ["core", "dlpc2607"]
+exclude = ["firmware"]
+
+[workspace.package]
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false

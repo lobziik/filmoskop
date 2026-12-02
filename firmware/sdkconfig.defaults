@@ -1,0 +1,15 @@
+# Board: Waveshare ESP32-P4-ETH, ESP32-P4NRW32X, silicon v3.2 (espflash board-info).
+# Silicon < v3 would need CONFIG_ESP32P4_SELECTS_REV_LESS_V3=y; not our case.
+
+# 32 MB NOR flash, 32 MB in-package PSRAM.
+CONFIG_ESPTOOLPY_FLASHSIZE_32MB=y
+CONFIG_SPIRAM=y
+
+# Rust std + logging needs a bigger main task stack than the IDF default.
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=16384
+
+# Single factory app with a 1.5 MB partition (default 1 MB is too tight for std).
+# Switch to a custom partitions.csv once the video pipeline grows.
+CONFIG_PARTITION_TABLE_SINGLE_APP_LARGE=y
+
+CONFIG_FREERTOS_HZ=1000

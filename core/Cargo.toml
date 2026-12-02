@@ -1,0 +1,9 @@
+[package]
+name = "filmoskop-core"
+version = "0.1.0"
+description = "Hardware-independent filmoskop logic: session state, film-strip scrolling."
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]

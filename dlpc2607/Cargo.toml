@@ -1,0 +1,13 @@
+[package]
+name = "dlpc2607"
+version = "0.1.0"
+description = "I2C command driver for the TI DLPC2607 display controller (DLPDLCR2000EVM)."
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+embedded-hal = "1.0.0"
+
+[dev-dependencies]
+embedded-hal-mock = { version = "0.11.1", default-features = false, features = ["eh1"] }

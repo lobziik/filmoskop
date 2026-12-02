@@ -5,6 +5,9 @@
 - `02-eth-proto-pinmap.md`: распиновка прототипа на ESP32-P4-ETH (v1).
 - `03-dlp2000-startup.md`: старт DLPC2607 и подача видео.
 
+## notes/
+- `toolchain.md`: окружение прошивки: версии, сборка, прошивка, почему std и такой nightly.
+
 ## datasheets/
 - `PN532_C1_NXP_datasheet.pdf`: NXP PN532, даташит чипа.
 - `adafruit-pn532-rfid-nfc_guide.pdf`: гайд Adafruit по PN532 (протокол, примеры).

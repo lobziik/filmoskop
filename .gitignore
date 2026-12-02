@@ -1,5 +1,13 @@
 .idea
+.DS_Store
 
 # too big, will be archived separately
 docs/datasheets
 docs/dlp2000-reference
+
+# build output and local tools
+/target/
+/.tools/
+/firmware/target/
+/firmware/.embuild/
+/firmware/managed_components/
