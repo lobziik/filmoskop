@@ -1,0 +1,20 @@
+# Tests can panic. Production code cannot.
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+allow-indexing-slicing-in-tests = true
+
+# ESP-IDF task stacks are small. Keep frame buffers in PSRAM, not on the stack.
+stack-size-threshold = 4096
+array-size-threshold = 1024
+
+too-many-arguments-threshold = 5
+cognitive-complexity-threshold = 15
+
+disallowed-methods = [
+  { path = "std::thread::sleep", reason = "use esp_idf_hal::delay::FreeRtos / timers; blocking sleep hides latency" },
+  { path = "core::mem::transmute", reason = "use bytemuck / explicit conversion" },
+]
+disallowed-types = [
+  { path = "std::collections::HashMap", reason = "nondeterministic + heap; use heapless or a fixed table" },
+]

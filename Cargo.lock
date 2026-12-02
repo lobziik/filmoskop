@@ -37,7 +37,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "filmoskop-core"
+name = "film-core"
 version = "0.1.0"
 
 [[package]]

@@ -14,21 +14,21 @@ device operates offline.
 
 ESP-IDF v5.5 and Rust (`std`, `esp-idf-svc`). Target: `riscv32imafc-esp-espidf`, pinned nightly, `build-std`.
 
-| Path        | Contents                                                              |
-|-------------|-----------------------------------------------------------------------|
-| `core/`     | Logic without hardware dependencies, `no_std`, host tests             |
-| `dlpc2607/` | DLPC2607 I2C driver on `embedded-hal` 1.0, `no_std`, host tests       |
-| `firmware/` | ESP-IDF application, separate Cargo workspace                         |
-| `scripts/`  | `bootstrap.sh`: pinned tools into `.tools/`. `flash.sh`: cargo runner |
-| `docs/`     | Project documents (Russian), datasheets, reference code               |
+| Path                | Contents                                                                                            |
+|---------------------|-----------------------------------------------------------------------------------------------------|
+| `crates/film-core/` | Logic without hardware dependencies, `no_std`, host tests                                           |
+| `crates/dlpc2607/`  | DLPC2607 I2C driver on `embedded-hal` 1.0, `no_std`, host tests                                     |
+| `firmware/`         | ESP-IDF application, separate Cargo workspace                                                       |
+| `scripts/`          | `bootstrap.sh`: pinned tools into `.tools/`. `flash.sh`: cargo runner. `check_lints.py`: lint guard |
+| `docs/`             | Project documents (Russian), datasheets, reference code                                             |
 
 ## Quick start
 
-Prerequisites: `rustup`, `just`, `git`, `cmake`, `ninja`, pyenv with Python 3.13.3.
+Prerequisites: `rustup`, `pyenv`, `just`, `git`, `cmake`, `ninja`.
 
 ```sh
-just bootstrap   # Install the pinned nightly, espflash and ldproxy.
-just test        # Run host tests.
+just bootstrap   # Install the pinned nightly, Python and tools into .tools/.
+just check       # Run the host gate: lints, format, clippy, tests, typos.
 just build       # Build the firmware. The first build takes 10–20 min.
 just flash       # Build, flash and open the serial monitor.
 just             # Show all recipes.

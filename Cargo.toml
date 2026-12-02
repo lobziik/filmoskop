@@ -1,10 +1,60 @@
 # The firmware is a separate workspace. Its target and build-std must not apply to host builds.
 [workspace]
 resolver = "3"
-members = ["core", "dlpc2607"]
+members = ["crates/film-core", "crates/dlpc2607"]
 exclude = ["firmware"]
 
 [workspace.package]
 edition = "2024"
 license = "MIT OR Apache-2.0"
 publish = false
+
+# Lints. firmware/Cargo.toml has a copy of these tables.
+# scripts/check_lints.py fails if the copies are different (firmware overrides are in that script).
+[workspace.lints.rust]
+unsafe_code = "forbid"
+unsafe_op_in_unsafe_fn = "deny"
+elided_lifetimes_in_paths = "deny"
+missing_debug_implementations = "deny"
+unreachable_pub = "deny"
+unused_must_use = "deny"
+unused_qualifications = "deny"
+
+[workspace.lints.clippy]
+all = { level = "deny", priority = -1 }
+pedantic = { level = "deny", priority = -1 }
+# Pedantic lints with too much noise.
+module_name_repetitions = "allow"
+must_use_candidate = "allow"
+missing_errors_doc = "allow"
+
+# Selected restriction lints.
+# No hidden crashes.
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+unreachable = "deny"
+exit = "deny"
+# No silent truncation or wrap.
+as_conversions = "deny"
+lossy_float_literal = "deny"
+# Suppress a lint only with #[expect(lint, reason = "...")].
+allow_attributes = "deny"
+allow_attributes_without_reason = "deny"
+# Unsafe code is permitted only in firmware/src/ffi.
+undocumented_unsafe_blocks = "deny"
+multiple_unsafe_ops_per_block = "deny"
+# Embedded rules.
+std_instead_of_core = "deny"
+std_instead_of_alloc = "deny"
+alloc_instead_of_core = "deny"
+large_stack_arrays = "deny"
+large_stack_frames = "deny"
+mem_forget = "deny"
+dbg_macro = "deny"
+print_stdout = "deny"
+print_stderr = "deny"
+# Match all variants of register and state enums.
+wildcard_enum_match_arm = "deny"

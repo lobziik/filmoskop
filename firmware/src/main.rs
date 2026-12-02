@@ -1,17 +1,29 @@
 //! Filmoskop firmware.
 
+#[expect(
+    unsafe_code,
+    reason = "FFI to ESP-IDF. All unsafe code is in this module."
+)]
+mod ffi;
+
 use esp_idf_svc::sys;
 
-fn main() {
+/// Failures during boot.
+#[derive(Debug)]
+enum BootError {
+    /// ESP-IDF found no PSRAM. Check `CONFIG_SPIRAM` in `sdkconfig.defaults`.
+    NoPsram,
+}
+
+fn main() -> Result<(), BootError> {
     // Must be the first call. It keeps the esp-idf-sys runtime patches in the binary.
     sys::link_patches();
     esp_idf_svc::log::EspLogger::initialize_default();
 
-    // SAFETY: ESP-IDF initializes PSRAM before `main`. The function only reads state.
-    let psram = unsafe { sys::esp_psram_get_size() };
-    assert!(
-        psram > 0,
-        "PSRAM not available: check CONFIG_SPIRAM in sdkconfig.defaults"
-    );
+    let psram = ffi::psram_size();
+    if psram == 0 {
+        return Err(BootError::NoPsram);
+    }
     log::info!("PSRAM {} MiB", psram / (1024 * 1024));
+    Ok(())
 }

@@ -45,7 +45,7 @@
 
 ## Прошивка
 - **Языки:** видеоконвейер на ESP-IDF (C). Логика на Rust через `esp-idf-svc` (target `riscv32imafc-esp-espidf`, nightly + build-std). Чистый esp-hal не подходит: для P4 в нём нет RGB-панели и JPEG-декодера, и он требует кремний v3.0+.
-- **Workspace:** `firmware` (IDF-приложение), `core` (no_std, логика сессии/скролла, тесты на хосте), `dlpc2607` (драйвер I2C-команд). Единственный unsafe-модуль: `rgb_panel.rs`.
+- **Workspace:** `firmware` (IDF-приложение), `crates/film-core` (no_std, логика сессии/скролла, тесты на хосте), `crates/dlpc2607` (драйвер I2C-команд). Единственное место с unsafe: `firmware/src/ffi`.
 - **Кремний P4:** на нашей ETH стоит v3.2, опция `CONFIG_ESP32P4_SELECTS_REV_LESS_V3` не нужна (она только для v1.x в IDF ≥ 5.5).
 - **Цикл отладки:** код → прошивка → лог → снимок проекции камерой (iPhone через Continuity Camera, кадры усреднять в ffmpeg `tmix`).
 

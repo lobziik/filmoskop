@@ -1,0 +1,3 @@
+[default.extend-words]
+# PN532 NFC chip. typos splits it into "PN" and "532".
+pn = "pn"

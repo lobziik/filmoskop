@@ -4,6 +4,14 @@
 //! - Write: `[sub_addr, b3, b2, b1, b0]`, 32-bit value, big-endian.
 //! - Read: write `[0x15, sub_addr]`, then read 4 bytes, big-endian.
 #![no_std]
+#![cfg_attr(
+    not(test),
+    deny(
+        clippy::arithmetic_side_effects,
+        clippy::indexing_slicing,
+        clippy::float_arithmetic
+    )
+)]
 
 use embedded_hal::i2c::I2c;
 
@@ -14,6 +22,7 @@ pub const I2C_ADDRESS: u8 = 0x1B;
 const READ_SELECT: u8 = 0x15;
 
 /// DLPC2607 on an I2C bus.
+#[derive(Debug)]
 pub struct Dlpc2607<I> {
     i2c: I,
 }
@@ -52,11 +61,13 @@ impl<I: I2c> Dlpc2607<I> {
 
 #[cfg(test)]
 mod tests {
-    extern crate std;
+    extern crate alloc;
+
+    use alloc::vec;
+
+    use embedded_hal_mock::eh1::i2c::{Mock, Transaction};
 
     use super::*;
-    use embedded_hal_mock::eh1::i2c::{Mock, Transaction};
-    use std::vec;
 
     #[test]
     fn write_reg_sends_big_endian_value() {
