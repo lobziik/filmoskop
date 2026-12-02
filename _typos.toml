@@ -1,3 +1,5 @@
 [default.extend-words]
 # PN532 NFC chip. typos splits it into "PN" and "532".
 pn = "pn"
+# ESP-IDF field names in esp_app_desc_t: reserv1, reserv2, reserv3.
+reserv = "reserv"
