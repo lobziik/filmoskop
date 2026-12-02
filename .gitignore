@@ -1,0 +1,5 @@
+.idea
+
+# too big, will be archived separately
+docs/datasheets
+docs/dlp2000-reference
