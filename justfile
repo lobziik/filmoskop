@@ -1,6 +1,5 @@
-# Filmoskop task runner. `just` with no arguments lists recipes.
-# Serial port: the board is matched by USB VID/PID from espflash_ports.toml.
-# Set ESPPORT (e.g. ESPPORT=/dev/cu.usbmodem5CF71226761) to force a port.
+# espflash finds the board port from the USB VID/PID in espflash_ports.toml.
+# To use a different port, set ESPPORT, for example ESPPORT=/dev/cu.usbmodem5CF71226761.
 
 port := env("ESPPORT", "")
 port_arg := if port == "" { "" } else { "--port " + port }
@@ -11,7 +10,7 @@ elf := "firmware/target/riscv32imafc-esp-espidf/debug/filmoskop"
 default:
     @just --list --unsorted
 
-# Install pinned nightly, espflash and ldproxy into .tools/
+# Install the pinned nightly, espflash and ldproxy into .tools/
 bootstrap:
     scripts/bootstrap.sh
 
@@ -19,34 +18,34 @@ bootstrap:
 test:
     cargo test
 
-# Clippy on host crates and firmware, warnings are errors
+# Run clippy on host crates and firmware. Warnings are errors
 lint:
     cargo clippy --all-targets -- -D warnings
     cd firmware && cargo clippy -- -D warnings
 
-# Format all Rust code
+# Format the Rust code
 fmt:
     cargo fmt --all
     cd firmware && cargo fmt
 
-# Check formatting without changing files
+# Check the format. Does not change files
 fmt-check:
     cargo fmt --all --check
     cd firmware && cargo fmt --check
 
-# Build firmware (first build: 10–20 min, fetches ESP-IDF)
+# Build the firmware. The first build downloads ESP-IDF (10–20 min)
 build:
     cd firmware && cargo build
 
-# Build, flash and open the serial monitor (Ctrl+C to exit)
+# Build, flash and open the serial monitor. Ctrl+C stops it
 flash:
     cd firmware && cargo run -- {{port_arg}}
 
-# Open the serial monitor without flashing
+# Open the serial monitor. Does not flash
 monitor:
     {{espflash}} monitor --chip esp32p4 --elf {{elf}} {{port_arg}}
 
-# Show chip type, revision, flash size
+# Show the chip type, revision and flash size
 board-info:
     {{espflash}} board-info --chip esp32p4 {{port_arg}}
 
@@ -54,10 +53,10 @@ board-info:
 erase:
     {{espflash}} erase-flash --chip esp32p4 {{port_arg}}
 
-# Test, lint and format check: run before handing work over
+# Run tests, clippy and the format check. Do this before you give work for review
 check: test lint fmt-check
 
-# Remove firmware build output (keeps the downloaded ESP-IDF in .embuild)
+# Remove the build output. Keeps ESP-IDF in firmware/.embuild
 clean:
     cd firmware && cargo clean
     cargo clean

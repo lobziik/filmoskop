@@ -1,8 +1,6 @@
-# Pinned nightly: the firmware target (riscv32imafc-esp-espidf) is tier 3,
-# so std is built from source (-Zbuild-std), which needs nightly + rust-src.
-# Bump the date deliberately and in one commit with Cargo.lock changes.
-# Do not go past 2026-10-15 until fixed upstream: std bumped libc to 0.2.191
-# (rust-lang/rust b728431fca), whose espidf `stat` breaks std (st_mtime -> st_mtim).
+# The firmware target is tier 3. Std must compile from source, which needs nightly and rust-src.
+# Do not use a nightly after 2026-10-15. Its std does not compile for espidf:
+# libc 0.2.191 changes the `stat` fields (rust-lang/rust b728431fca).
 [toolchain]
 channel = "nightly-2026-10-14"
 components = ["rust-src", "rustfmt", "clippy"]

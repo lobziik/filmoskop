@@ -1,11 +1,9 @@
 #!/usr/bin/env bash
-# Cargo runner for the firmware: flashes an ELF and opens the serial monitor.
+# Cargo runner: flash the ELF and open the serial monitor.
+# Use the bootloader and partition table from the ESP-IDF build, not the espflash defaults.
+# Only these agree with our sdkconfig: chip revision, flash size, partitions.
 #
-# Flashes the bootloader and partition table that ESP-IDF built from our
-# sdkconfig (chip revision, flash size, partitions), not espflash's bundled
-# ones, so what runs on the board matches the build exactly.
-#
-# Usage: flash.sh <path/to/elf> [extra espflash args, e.g. --port /dev/cu.X]
+# Usage: flash.sh <elf> [espflash args]
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -16,7 +14,7 @@ ELF="$1"; shift
 [[ -f "$ELF" ]] || { echo "error: ELF not found: $ELF" >&2; exit 1; }
 [[ -x "$ESPFLASH" ]] || { echo "error: $ESPFLASH missing. Run scripts/bootstrap.sh" >&2; exit 1; }
 
-# esp-idf-sys copies the IDF-built bootloader and partition table next to the ELF.
+# esp-idf-sys puts these files next to the ELF.
 PROFILE_DIR="$(cd "$(dirname "$ELF")" && pwd)"
 BOOTLOADER="$PROFILE_DIR/bootloader.bin"
 PARTITIONS="$PROFILE_DIR/partition-table.bin"

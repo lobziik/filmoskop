@@ -1,5 +1,4 @@
-# Separate workspace: built only for riscv32imafc-esp-espidf with build-std
-# (see .cargo/config.toml). Host crates live in the root workspace.
+# Separate workspace. See the root Cargo.toml.
 [workspace]
 
 [package]
@@ -13,14 +12,14 @@ publish = false
 [[bin]]
 name = "filmoskop"
 path = "src/main.rs"
-harness = false # no test harness on the target: `cargo test` here would not run
+harness = false # The target has no test harness.
 
 [profile.release]
 opt-level = "s"
 
 [profile.dev]
-debug = true    # symbols stay on the host, not in flash
-opt-level = "z" # unoptimized std does not fit / is too slow on the target
+debug = true    # Symbols stay on the host. They do not go into flash.
+opt-level = "z" # Std without optimization is too large and too slow for the target.
 
 [dependencies]
 esp-idf-svc = "0.54.2"

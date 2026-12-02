@@ -1,5 +1,5 @@
-# Known boards: espflash picks a matching port without prompting.
-# Waveshare ESP32-P4-ETH: on-board CH343P USB-UART.
+# espflash selects a port with this VID/PID and does not ask.
+# Waveshare ESP32-P4-ETH: CH343P USB-UART.
 [[usb_device]]
 vid = "1a86"
 pid = "55d3"

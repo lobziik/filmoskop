@@ -1,17 +1,15 @@
 #!/usr/bin/env bash
-# Installs the pinned host tools into ./.tools so the project does not depend
-# on whatever happens to be installed globally. Re-running is safe: cargo
-# skips tools that are already at the requested version.
+# Install the pinned host tools into .tools/. The build then does not use the global tool versions.
+# You can run it again: cargo skips installed versions.
+# ESP-IDF is not installed here. The first firmware build downloads it.
 #
-# Not installed here (fetched automatically on first firmware build):
-#   - Rust nightly + rust-src: rustup, from rust-toolchain.toml
-#   - ESP-IDF and its GCC/Python env: esp-idf-sys, into firmware/.embuild
+# Usage: scripts/bootstrap.sh (or: just bootstrap)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TOOLS="$ROOT/.tools"
 
-# name version — keep in sync with docs/notes/toolchain.md
+# When you change a version, also change docs/notes/toolchain.md.
 TOOL_VERSIONS=(
   "ldproxy 0.3.5"
   "espflash 4.7.0"
@@ -25,7 +23,7 @@ for bin in rustup cargo python3 cmake ninja git; do
 done
 
 cd "$ROOT"
-rustup toolchain install   # reads rust-toolchain.toml
+rustup toolchain install   # Uses rust-toolchain.toml.
 
 for entry in "${TOOL_VERSIONS[@]}"; do
   read -r name version <<<"$entry"

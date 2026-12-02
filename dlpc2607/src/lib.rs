@@ -1,46 +1,42 @@
 //! I2C command driver for the TI DLPC2607 (DLPDLCR2000EVM).
 //!
-//! Protocol (see `docs/03-dlp2000-startup.md`, section 4):
-//! - write: `[sub_addr, b3, b2, b1, b0]`, 32-bit big-endian value;
-//! - read: write `[0x15, sub_addr]`, then read 4 bytes big-endian.
-//!
-//! Generic over [`embedded_hal::i2c::I2c`], so it runs against `esp-idf-hal`
-//! on the board and against mocks in host tests.
+//! Protocol (`docs/03-dlp2000-startup.md`, section 4):
+//! - Write: `[sub_addr, b3, b2, b1, b0]`, 32-bit value, big-endian.
+//! - Read: write `[0x15, sub_addr]`, then read 4 bytes, big-endian.
 #![no_std]
 
 use embedded_hal::i2c::I2c;
 
-/// 7-bit I2C address of the DLPC2607. TI scripts use `0x36`, the 8-bit form.
+/// 7-bit I2C address. TI scripts use `0x36`, which is the 8-bit form.
 pub const I2C_ADDRESS: u8 = 0x1B;
 
-/// Sub-address that turns the next 4-byte read into a register read.
+/// Write this sub-address before a register read.
 const READ_SELECT: u8 = 0x15;
 
-/// Driver for one DLPC2607 on an I2C bus.
+/// DLPC2607 on an I2C bus.
 pub struct Dlpc2607<I> {
     i2c: I,
 }
 
 impl<I: I2c> Dlpc2607<I> {
-    /// Wraps an I2C bus. Does not touch the device.
+    /// Creates the driver. Does not send data to the device.
     pub fn new(i2c: I) -> Self {
         Self { i2c }
     }
 
-    /// Writes a 32-bit `value` to register `reg`.
+    /// Writes `value` to register `reg`.
     ///
     /// # Errors
-    /// Returns the bus error if the transfer fails (e.g. NACK while the DLPC
-    /// is still booting).
+    /// Returns the bus error. The DLPC sends NACK until its boot is complete.
     pub fn write_reg(&mut self, reg: u8, value: u32) -> Result<(), I::Error> {
         let [b3, b2, b1, b0] = value.to_be_bytes();
         self.i2c.write(I2C_ADDRESS, &[reg, b3, b2, b1, b0])
     }
 
-    /// Reads the 32-bit value of register `reg`.
+    /// Reads register `reg`.
     ///
     /// # Errors
-    /// Returns the bus error if either the select write or the read fails.
+    /// Returns the bus error.
     pub fn read_reg(&mut self, reg: u8) -> Result<u32, I::Error> {
         let mut buf = [0u8; 4];
         self.i2c.write(I2C_ADDRESS, &[READ_SELECT, reg])?;
@@ -48,7 +44,7 @@ impl<I: I2c> Dlpc2607<I> {
         Ok(u32::from_be_bytes(buf))
     }
 
-    /// Releases the underlying I2C bus.
+    /// Returns the I2C bus.
     pub fn release(self) -> I {
         self.i2c
     }

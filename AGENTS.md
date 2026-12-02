@@ -34,6 +34,9 @@ When changing any of them, update `docs/notes/toolchain.md` in the same change.
 - Fail fast and loud: return errors or panic with a message that says what failed and how to fix it. No silent fallbacks, no swallowed errors, no defaulting required values.
 - No `unsafe` outside FFI to ESP-IDF; every `unsafe` block gets a `// SAFETY:` comment.
 - Document public types and functions with doc comments.
+- Start every shell script with a short header after the shebang: why the script exists and how to use it.
+- Comment only when the code cannot say it: why, constraints, hardware quirks, references to datasheets. Do not restate the code. No filler.
+- Write code comments and doc comments in ASD-STE100 Simplified Technical English: approved words only, one topic per sentence, max 20 words per procedural sentence and 25 per descriptive sentence, active voice, imperative for instructions, no "-ing" verb forms as nouns or modifiers.
 - Drivers are generic over `embedded-hal` 1.0 traits and get host tests with `embedded-hal-mock`.
 
 ## Docs and git

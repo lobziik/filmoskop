@@ -2,7 +2,7 @@
 target = "riscv32imafc-esp-espidf"
 
 [target.riscv32imafc-esp-espidf]
-# Relative paths with a slash resolve against firmware/ (parent of .cargo).
+# A path with a slash is relative to firmware/, the parent of .cargo.
 linker = "../.tools/bin/ldproxy"
 runner = "../scripts/flash.sh"
 rustflags = ["--cfg", "espidf_time64"]
@@ -12,6 +12,5 @@ build-std = ["std", "panic_abort"]
 
 [env]
 MCU = "esp32p4"
-# Pinned ESP-IDF release. esp-idf-sys clones it (and its GCC/Python env)
-# into firmware/.embuild on first build.
+# esp-idf-sys downloads this ESP-IDF version and its tools into firmware/.embuild.
 ESP_IDF_VERSION = "v5.5.6"
