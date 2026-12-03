@@ -1,5 +1,7 @@
 # Filmoskop
 
+> Content is there. Smell is not.
+
 A filmstrip viewer for a 3-year-old child, similar to the Soviet "filmoskop". An NFC card selects the filmstrip. A knob
 with viscous resistance scrolls it. A small DLP projector shows the image. Cartoons with sound play from an SD card. The
 device operates offline.
@@ -44,3 +46,15 @@ If espflash does not find the board, set `ESPPORT=/dev/cu.…`.
 - `docs/notes/toolchain.md`: toolchain, pinned versions, reasons.
 - `docs/notes/debugging.md`: debug plan (JTAG, GDB stub, core dump).
 - `docs/README.md`: index of datasheets and reference material.
+
+---
+
+```
+FUTURE GADGET #%^&?: FILMOSKOP
+STATUS: POKIN AROUND
+DIVERGENCE: ░░░░░░ (NOT THERE YET)
+
+Burzhuin optics. Burzhuin silicon. Burzhuin AI.
+Barrel of tokens and basket of compute.
+Plokhish approves.
+```
