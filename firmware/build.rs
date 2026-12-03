@@ -1,12 +1,21 @@
 //! Sends the ESP-IDF build settings (linker arguments, cfg flags) from esp-idf-sys to cargo.
-//! Sends the `git describe` output as `FILMOSKOP_GIT_VERSION` for the app descriptor.
+//! Sends to the app descriptor: the `git describe` output as `FILMOSKOP_GIT_VERSION`, and the build
+//! time in UTC as `FILMOSKOP_BUILD_DATE` and `FILMOSKOP_BUILD_TIME`.
 
 use core::fmt;
 use std::path::PathBuf;
 use std::process::Command;
+use std::time::{SystemTime, SystemTimeError, UNIX_EPOCH};
 
 /// The app descriptor keeps 31 characters of the version and a NUL terminator.
 const MAX_VERSION_LEN: usize = 31;
+
+const SECS_PER_DAY: u64 = 86_400;
+
+/// Month abbreviations of the C `__DATE__` macro.
+const MONTHS: [&str; 12] = [
+    "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+];
 
 /// Failures of the build script.
 enum BuildError {
@@ -18,6 +27,10 @@ enum BuildError {
     GitOutputNotUtf8,
     /// The `git describe` output does not fit in the app descriptor.
     VersionTooLong(String),
+    /// The system clock is before 1970-01-01.
+    ClockBeforeEpoch(SystemTimeError),
+    /// The date conversion gave a month outside 1..=12. This is a bug in `civil_from_days`.
+    BadMonth(u64),
 }
 
 /// Cargo prints the `Debug` form when `main` returns an error, so it has the full message.
@@ -37,6 +50,10 @@ impl fmt::Debug for BuildError {
                 "git describe output {v:?} is longer than {MAX_VERSION_LEN} characters. \
                  Use a shorter tag name."
             ),
+            Self::ClockBeforeEpoch(e) => {
+                write!(f, "system clock is before 1970-01-01 ({e}). Set the clock.")
+            }
+            Self::BadMonth(m) => write!(f, "civil_from_days gave month {m}. Fix build.rs."),
         }
     }
 }
@@ -58,7 +75,49 @@ fn main() -> Result<(), BuildError> {
         return Err(BuildError::VersionTooLong(version));
     }
     println!("cargo::rustc-env=FILMOSKOP_GIT_VERSION={version}");
+
+    let secs = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_err(BuildError::ClockBeforeEpoch)?
+        .as_secs();
+    let (date, time) = utc_date_time(secs)?;
+    println!("cargo::rustc-env=FILMOSKOP_BUILD_DATE={date}");
+    println!("cargo::rustc-env=FILMOSKOP_BUILD_TIME={time}");
     Ok(())
+}
+
+/// Formats `secs` after 1970-01-01 UTC like the C macros `__DATE__` (`Dec  3 2026`) and
+/// `__TIME__` (`00:12:34`).
+fn utc_date_time(secs: u64) -> Result<(String, String), BuildError> {
+    let (year, month, day) = civil_from_days(secs / SECS_PER_DAY);
+    let rest = secs % SECS_PER_DAY;
+    let time = format!(
+        "{:02}:{:02}:{:02}",
+        rest / 3600,
+        rest % 3600 / 60,
+        rest % 60
+    );
+    let month_name = month
+        .checked_sub(1)
+        .and_then(|i| usize::try_from(i).ok())
+        .and_then(|i| MONTHS.get(i))
+        .ok_or(BuildError::BadMonth(month))?;
+    Ok((format!("{month_name} {day:2} {year}"), time))
+}
+
+/// Converts days after 1970-01-01 to (year, month 1..=12, day 1..=31).
+/// Algorithm `civil_from_days` from <https://howardhinnant.github.io/date_algorithms.html>.
+fn civil_from_days(days: u64) -> (u64, u64, u64) {
+    let z = days + 719_468;
+    let era = z / 146_097;
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = yoe + era * 400 + u64::from(month <= 2);
+    (year, month, day)
 }
 
 /// Runs git with `args` and returns its trimmed stdout.

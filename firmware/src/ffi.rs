@@ -8,7 +8,7 @@ use esp_idf_svc::sys;
 ///
 /// ESP-IDF defines a weak descriptor with the name of the `esp-idf-sys` build project, `libespidf`.
 /// This strong symbol replaces it. The fields follow `components/esp_app_format/esp_app_desc.c` of
-/// ESP-IDF v5.5. The compile time and date stay empty: the git version identifies the build.
+/// ESP-IDF v5.5. The compile time and date are UTC, from `build.rs`.
 /// The flash tool writes the ELF SHA-256 into the image.
 // SAFETY: ESP-IDF expects this C symbol name in this section. No other item exports this name.
 #[unsafe(export_name = "esp_app_desc")]
@@ -20,8 +20,8 @@ static APP_DESC: sys::esp_app_desc_t = sys::esp_app_desc_t {
     reserv1: [0; 2],
     version: c_string(env!("FILMOSKOP_GIT_VERSION")),
     project_name: c_string(env!("CARGO_PKG_NAME")),
-    time: [0; 16],
-    date: [0; 16],
+    time: c_string(env!("FILMOSKOP_BUILD_TIME")),
+    date: c_string(env!("FILMOSKOP_BUILD_DATE")),
     idf_ver: c_string(env!("ESP_IDF_VERSION")),
     app_elf_sha256: [0; 32],
     min_efuse_blk_rev_full: u32_to_u16(sys::CONFIG_ESP_EFUSE_BLOCK_REV_MIN_FULL),
