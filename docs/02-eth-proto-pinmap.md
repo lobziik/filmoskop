@@ -108,16 +108,19 @@ EVM остаётся в режиме RGB888 (0x0D = 0x02), подключаем 
 - I2C-подтяжки на плате: R44/R46 2.2k.
 
 ## Конфиг `esp_lcd_rgb_panel` (рабочий: `firmware/src/video.rs`)
+RGB565 на 16 линиях. B2 (GPIO2) и R2 (GPIO20) подключены к EVM, но в RGB565 этих бит нет: держим их в 0.
 ```c
-// порядок data_gpio_nums: B0..B7, G0..G7, R0..R7
-.data_width = 24,
-.data_gpio_nums = { -1,-1, 2, 3, 4, 5, 6,14,   -1,-1,15,16,17,18,19,54,   -1,-1,20,21,22,23,26,27 },
+// порядок data_gpio_nums: D0..D15 = B3..B7, G2..G7, R3..R7
+.data_width = 16, .bits_per_pixel = 16,
+.data_gpio_nums = { 3, 4, 5, 6,14,   15,16,17,18,19,54,   21,22,23,26,27 },
 .pclk_gpio_num = 32, .hsync_gpio_num = 33, .vsync_gpio_num = 46, .de_gpio_num = -1,
 .timings = { .pclk_hz = 15300000, .h_res = 640, .v_res = 360,
              .hsync_front_porch = 16, .hsync_pulse_width = 8, .hsync_back_porch = 12,
              .vsync_front_porch = 6,  .vsync_pulse_width = 3, .vsync_back_porch = 9 },
+.timings.flags.pclk_active_neg = 1,
+.num_fbs = 2, .bounce_buffer_size_px = 640 * 40, .flags.fb_in_psram = 1,
 ```
-Плюс `timings.flags.pclk_active_neg = 1`, `flags.fb_in_psram = 1`, `bits_per_pixel = 24`. Драйвер принял `-1` в середине 24-битной шины. Запасной вариант на случай нехватки пинов: `data_width = 16` и RGB565: R3–R7 → Data0–4, G2–G7 → Data5–10, B3–B7 → Data11–15 (родная раскладка BBB), Data16–23 на GND, регистр 0x0D по-прежнему 0x02.
+Почему так и что было до этого: `03-dlp2000-startup.md` §6а. Вариант RGB888 на 24 линиях тоже работал (драйвер принимает `-1` на неподключённых битах), но не тянул анимацию.
 
 ## Монтаж на макетке (дюпоны)
 Интерактивная версия с цветами проводов: `wiring/index.html`.
@@ -167,7 +170,7 @@ EVM остаётся в режиме RGB888 (0x0D = 0x02), подключаем 
 
 ## Свободно
 - GPIO24/25 (пины 19/20): родной USB-Serial-JTAG. На гребёнку можно припаять USB-кабель и отлаживать через JTAG.
-- Других свободных пинов нет. Резерв: RGB565 освобождает GPIO2 и GPIO20.
+- Других свободных пинов нет. GPIO2 и GPIO20 в RGB565 не нужны панели, но подключены к EVM (B2, R2) и держатся в 0. Чтобы забрать их под другое, снять провода с P1.16 и P1.15 и посадить эти входы на GND.
 
 ## Проверить
 1. ~~Ревизию кремния~~: v3.2, `espflash board-info`.

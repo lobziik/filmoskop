@@ -1,8 +1,12 @@
 //! Calls into ESP-IDF. This is the only module with unsafe code.
 
+use alloc::sync::Arc;
 use core::ffi::{c_char, c_int, c_void};
+use core::num::NonZeroU32;
 use core::ptr;
 
+use esp_idf_svc::hal::delay::TickType;
+use esp_idf_svc::hal::task::notification::{Notification, Notifier};
 use esp_idf_svc::sys::{self, EspError, esp};
 
 /// Application descriptor. The bootloader and the `app_init` log read it.
@@ -92,15 +96,29 @@ pub(crate) fn ldo_acquire(chan_id: c_int, voltage_mv: c_int) -> Result<LdoChanne
     Ok(LdoChannel { _handle: handle })
 }
 
-/// An RGB LCD panel with one frame buffer that the driver allocated. The panel is never deleted, so
-/// the frame buffer stays valid.
-#[derive(Debug)]
+/// An RGB LCD panel with two frame buffers that the driver allocated. One buffer is on screen, the
+/// other ("back") is free for drawing. The panel is never deleted, so the buffers stay valid.
 pub(crate) struct RgbPanel {
     handle: sys::esp_lcd_panel_handle_t,
-    frame: *mut u8,
+    frames: [*mut u8; 2],
+    /// Index in `frames` of the buffer that is not on screen.
+    back: usize,
     frame_len: usize,
     h_res: c_int,
     v_res: c_int,
+}
+
+// SAFETY: the panel handle and the frame buffers have no thread affinity in ESP-IDF. `RgbPanel` is
+// not `Clone` and all access goes through `&mut self`, so one task at a time uses them.
+unsafe impl Send for RgbPanel {}
+
+impl core::fmt::Debug for RgbPanel {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("RgbPanel")
+            .field("back", &self.back)
+            .field("frame_len", &self.frame_len)
+            .finish_non_exhaustive()
+    }
 }
 
 /// Failures of [`RgbPanel::new`].
@@ -109,6 +127,8 @@ pub(crate) enum RgbPanelError {
     Esp(EspError),
     /// The resolution does not fit in `c_int`, or the frame size does not fit in `usize`.
     BadSize,
+    /// The configuration does not ask for two frame buffers.
+    NotDoubleBuffered,
     /// The driver returned a null frame buffer.
     NoFrameBuffer,
 }
@@ -118,6 +138,7 @@ impl core::fmt::Debug for RgbPanelError {
         match self {
             Self::Esp(err) => write!(f, "ESP-IDF call failed: {err}"),
             Self::BadSize => write!(f, "resolution or frame size out of range"),
+            Self::NotDoubleBuffered => write!(f, "config.num_fbs must be 2"),
             Self::NoFrameBuffer => write!(f, "driver returned no frame buffer"),
         }
     }
@@ -129,13 +150,31 @@ impl From<EspError> for RgbPanelError {
     }
 }
 
+/// Wakes the drawing task when the driver starts to send the frame buffer that
+/// [`RgbPanel::present`] gave it. Make it on the task that calls `present`.
+pub(crate) struct FrameSync {
+    notification: Notification,
+}
+
+impl core::fmt::Debug for FrameSync {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str("FrameSync")
+    }
+}
+
+/// Longest wait for one frame in [`RgbPanel::present`]. A frame takes about 17 ms.
+const FRAME_TIMEOUT_MS: u64 = 100;
+
 impl RgbPanel {
-    /// Creates and starts the panel. Output starts immediately, from a zeroed (black) frame buffer.
-    /// `bytes_per_pixel` must agree with `config.bits_per_pixel`.
+    /// Creates and starts the panel. Output starts immediately, from a zeroed (black) buffer.
+    /// `config.num_fbs` must be 2. `bytes_per_pixel` must agree with `config.bits_per_pixel`.
     pub(crate) fn new(
         config: &sys::esp_lcd_rgb_panel_config_t,
         bytes_per_pixel: usize,
     ) -> Result<Self, RgbPanelError> {
+        if config.num_fbs != 2 {
+            return Err(RgbPanelError::NotDoubleBuffered);
+        }
         let h_res = c_int::try_from(config.timings.h_res).map_err(|_| RgbPanelError::BadSize)?;
         let v_res = c_int::try_from(config.timings.v_res).map_err(|_| RgbPanelError::BadSize)?;
         let frame_len = usize::try_from(config.timings.h_res)
@@ -153,44 +192,96 @@ impl RgbPanel {
         // SAFETY: `handle` comes from `esp_lcd_new_rgb_panel` above.
         esp!(unsafe { sys::esp_lcd_panel_init(handle) })?;
 
-        let mut frame: *mut c_void = ptr::null_mut();
-        // SAFETY: `fb_num` = 1 and one output pointer, as the variadic function expects.
-        esp!(unsafe { sys::esp_lcd_rgb_panel_get_frame_buffer(handle, 1, &raw mut frame) })?;
-        if frame.is_null() {
+        let mut fb0: *mut c_void = ptr::null_mut();
+        let mut fb1: *mut c_void = ptr::null_mut();
+        // SAFETY: `fb_num` = 2 and two output pointers, as the variadic function expects.
+        esp!(unsafe {
+            sys::esp_lcd_rgb_panel_get_frame_buffer(handle, 2, &raw mut fb0, &raw mut fb1)
+        })?;
+        if fb0.is_null() || fb1.is_null() {
             return Err(RgbPanelError::NoFrameBuffer);
         }
         Ok(Self {
             handle,
-            frame: frame.cast(),
+            frames: [fb0.cast(), fb1.cast()],
+            // The driver starts with buffer 0 on screen.
+            back: 1,
             frame_len,
             h_res,
             v_res,
         })
     }
 
-    /// The frame buffer. Call [`RgbPanel::flush`] after a change.
-    pub(crate) fn frame_mut(&mut self) -> &mut [u8] {
-        // SAFETY: the driver allocated `frame_len` bytes at `frame` and never frees them (the panel
-        // is never deleted). `&mut self` gives one Rust borrow at a time. The DMA only reads the
-        // buffer; a write during a frame gives a visible tear, not invalid memory.
-        unsafe { core::slice::from_raw_parts_mut(self.frame, self.frame_len) }
+    /// Registers the frame callback. Call it on the task that calls [`RgbPanel::present`]: the
+    /// callback wakes the task that made the `FrameSync`.
+    pub(crate) fn frame_sync(&mut self) -> Result<FrameSync, EspError> {
+        let notification = Notification::new();
+        // The callback can run until power off, so the notifier must live until then: leak one
+        // reference. The drawing task never ends, so the notifier stays valid.
+        let notifier = Arc::into_raw(notification.notifier());
+        let callbacks = sys::esp_lcd_rgb_panel_event_callbacks_t {
+            __bindgen_anon_1: sys::esp_lcd_rgb_panel_event_callbacks_t__bindgen_ty_1 {
+                on_frame_buf_complete: Some(on_frame_buf_complete),
+            },
+            ..Default::default()
+        };
+        // SAFETY: `handle` is valid; the driver copies `callbacks`; `notifier` stays valid (above).
+        esp!(unsafe {
+            sys::esp_lcd_rgb_panel_register_event_callbacks(
+                self.handle,
+                &raw const callbacks,
+                notifier.cast_mut().cast(),
+            )
+        })?;
+        Ok(FrameSync { notification })
     }
 
-    /// Writes the CPU cache of the frame buffer back to PSRAM, so the DMA sends the new pixels.
-    pub(crate) fn flush(&mut self) -> Result<(), EspError> {
-        // SAFETY: `frame` is the frame buffer of this panel, so the driver only syncs the cache and
-        // does not copy.
-        esp!(unsafe {
-            sys::esp_lcd_panel_draw_bitmap(
-                self.handle,
-                0,
-                0,
-                self.h_res,
-                self.v_res,
-                self.frame.cast(),
-            )
-        })
+    /// The buffer that is not on screen. Draw the next frame here, then call
+    /// [`RgbPanel::present`].
+    pub(crate) fn back_mut(&mut self) -> &mut [u8] {
+        let [fb0, fb1] = self.frames;
+        let frame = if self.back == 0 { fb0 } else { fb1 };
+        // SAFETY: the driver allocated `frame_len` bytes at each buffer and never frees them (the
+        // panel is never deleted). The back buffer is not on screen (see `present`), so the driver
+        // does not read it. `&mut self` gives one Rust borrow at a time.
+        unsafe { core::slice::from_raw_parts_mut(frame, self.frame_len) }
     }
+
+    /// Puts the back buffer on screen. Returns when the driver starts to send it, so the old
+    /// buffer is then free and becomes the new back buffer. A frame never tears.
+    pub(crate) fn present(&mut self, sync: &FrameSync) -> Result<(), EspError> {
+        let [fb0, fb1] = self.frames;
+        let frame = if self.back == 0 { fb0 } else { fb1 };
+        // With bounce buffers the driver reads the frame through the CPU cache, so it sees the
+        // new pixels without a cache sync. This call only selects the buffer for the next frame.
+        // SAFETY: `frame` is a frame buffer of this panel.
+        esp!(unsafe {
+            sys::esp_lcd_panel_draw_bitmap(self.handle, 0, 0, self.h_res, self.v_res, frame.cast())
+        })?;
+        // A frame that ended before the call above still sent the old buffer: drop its event.
+        // If a frame ends between the call and this line, we wait one more frame. That is safe.
+        let _stale = sync.notification.wait(0);
+        sync.notification
+            .wait(TickType::new_millis(FRAME_TIMEOUT_MS).into())
+            .ok_or_else(EspError::from_infallible::<{ sys::ESP_ERR_TIMEOUT }>)?;
+        self.back ^= 1;
+        Ok(())
+    }
+}
+
+/// Driver callback, in the LCD interrupt: the driver sent a whole frame buffer and selected the
+/// buffer for the next frame. Returns true if a higher priority task woke up.
+unsafe extern "C" fn on_frame_buf_complete(
+    _panel: sys::esp_lcd_panel_handle_t,
+    _edata: *const sys::esp_lcd_rgb_panel_event_data_t,
+    user_ctx: *mut c_void,
+) -> bool {
+    // SAFETY: `user_ctx` is the leaked `Arc<Notifier>` from `RgbPanel::frame_sync`; it is never
+    // freed.
+    let notifier = unsafe { &*user_ctx.cast_const().cast::<Notifier>() };
+    // SAFETY: the drawing task that owns the `Notification` never ends (see `frame_sync`).
+    let (_sent, woken) = unsafe { notifier.notify(NonZeroU32::MIN) };
+    woken
 }
 
 /// Sets the output drive strength of `gpio` to the weakest level (`GPIO_DRIVE_CAP_0`).

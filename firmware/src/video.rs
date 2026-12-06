@@ -29,19 +29,29 @@ pub(crate) const AUTO_FRAMING_HBP: u16 = HSYNC_PULSE + HSYNC_BACK_PORCH;
 /// `VSYNC_PULSE + VSYNC_BACK_PORCH`.
 pub(crate) const AUTO_FRAMING_VBP: u16 = VSYNC_PULSE + VSYNC_BACK_PORCH + 1;
 
-/// Frame buffer: RGB888, 24 data lines.
-const BITS_PER_PIXEL: usize = 24;
-const DATA_WIDTH: usize = 24;
+/// Lines in each of the two DRAM bounce buffers. The LCD DMA reads the bounce buffers, and an
+/// interrupt fills them from the PSRAM frame buffer. Without them the DMA competes with the CPU for
+/// PSRAM and the driver logs "LCD underrun" (seen on 2026-12-07 with the demo).
+/// With 10 lines the interrupt had about 0.44 ms for each refill. When it was late, the frame
+/// shifted for good: the P4 driver has no restart in VSYNC. 40 lines give about 1.8 ms.
+/// 360 / 40 = 9: the frame must be a whole number of bounce buffers.
+const BOUNCE_LINES: u16 = 40;
+
+/// Frame buffer: RGB565, 16 data lines. RGB888 needed 1.5 times the PSRAM bandwidth; with 6-bit
+/// wiring it showed almost the same colors.
+const BITS_PER_PIXEL: usize = 16;
+const DATA_WIDTH: usize = 16;
 
 /// Pin is not connected.
 const NC: c_int = -1;
 
-/// Data lines D0–D23 = B0–B7, G0–G7, R0–R7. Bits 1 and 0 of each channel are not wired.
-/// docs/02-eth-proto-pinmap.md, "Конфиг `esp_lcd_rgb_panel`".
-const DATA_GPIOS: [c_int; DATA_WIDTH] = [
-    NC, NC, 2, 3, 4, 5, 6, 14, // B0–B7
-    NC, NC, 15, 16, 17, 18, 19, 54, // G0–G7
-    NC, NC, 20, 21, 22, 23, 26, 27, // R0–R7
+/// Data lines D0–D15 = B3–B7, G2–G7, R3–R7 (RGB565). docs/02-eth-proto-pinmap.md.
+/// The driver field has room for 24 lines and uses the first `DATA_WIDTH`.
+const DATA_GPIOS: [c_int; 24] = [
+    3, 4, 5, 6, 14, // B3–B7
+    15, 16, 17, 18, 19, 54, // G2–G7
+    21, 22, 23, 26, 27, // R3–R7
+    NC, NC, NC, NC, NC, NC, NC, NC, // not used
 ];
 const PCLK_GPIO: c_int = 32;
 const HSYNC_GPIO: c_int = 33;
@@ -80,7 +90,8 @@ pub(crate) fn panel_config() -> sys::esp_lcd_rgb_panel_config_t {
         timings,
         data_width: DATA_WIDTH,
         bits_per_pixel: BITS_PER_PIXEL,
-        num_fbs: 1,
+        num_fbs: 2, // Draw into one while the other is on screen: no tearing.
+        bounce_buffer_size_px: usize::from(H_RES) * usize::from(BOUNCE_LINES),
         __bindgen_anon_1: sys::esp_lcd_rgb_panel_config_t__bindgen_ty_1 { dma_burst_size: 64 },
         hsync_gpio_num: HSYNC_GPIO,
         vsync_gpio_num: VSYNC_GPIO,

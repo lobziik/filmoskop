@@ -3,6 +3,8 @@
 //! Bring-up step: check the I2C devices, wait for the DLPC2607, start the parallel RGB output,
 //! switch the DLPC to it and show test frames in a loop: a test card, solid fills, one-bit bars.
 
+extern crate alloc;
+
 #[expect(
     unsafe_code,
     reason = "FFI to ESP-IDF. All unsafe code is in this module."
@@ -18,9 +20,12 @@ use dlpc2607::{
     AutoFraming, Count12, Dlpc2607, Freeze, InputSource, ParallelPolarity, PixelFormat, Register,
     Resolution,
 };
+use esp_idf_svc::hal::cpu::Core;
 use esp_idf_svc::hal::delay::{FreeRtos, TickType};
+use esp_idf_svc::hal::gpio::PinDriver;
 use esp_idf_svc::hal::i2c::{I2cConfig, I2cDriver, I2cError};
 use esp_idf_svc::hal::peripherals::Peripherals;
+use esp_idf_svc::hal::task::thread::ThreadSpawnConfiguration;
 use esp_idf_svc::hal::units::FromValueType;
 use esp_idf_svc::sys::{self, EspError};
 use testcard::{FrameError, Rgb};
@@ -45,14 +50,14 @@ enum TestFrame {
     Fill(Rgb),
     BitBars,
     Card,
-    /// The test card scrolls left with wrap, as fast as the CPU can draw. Logs the frame rate.
-    Scroll,
+    /// [`testcard::Demo`] as fast as the CPU can draw, with the frame rate on screen.
+    Demo,
 }
 
 /// Test frames in display order, with the time to show each, in milliseconds.
 const FRAMES: [(TestFrame, u32); 8] = [
     (TestFrame::Card, 5000),
-    (TestFrame::Scroll, 20_000),
+    (TestFrame::Demo, 30_000),
     (TestFrame::Fill(Rgb::RED), 4000),
     (TestFrame::Fill(Rgb::GREEN), 4000),
     (TestFrame::Fill(Rgb::BLUE), 4000),
@@ -89,6 +94,12 @@ enum BootError {
     Frame(FrameError),
     /// An auto framing back porch does not fit in 12 bits.
     AutoFramingRange(u16),
+    /// The frame rate label does not fit in its buffer.
+    Label,
+    /// The drawing thread panicked.
+    RenderPanic,
+    /// The drawing thread did not start: no memory for its stack.
+    RenderSpawn,
 }
 
 /// ESP-IDF prints the `Debug` form when `main` returns an error, so it has the full message.
@@ -113,6 +124,9 @@ impl fmt::Debug for BootError {
             }
             Self::Panel(err) => write!(f, "RGB panel did not start: {err:?}"),
             Self::Frame(err) => write!(f, "frame buffer does not match the frame: {err:?}"),
+            Self::Label => write!(f, "frame rate label does not fit in its buffer"),
+            Self::RenderPanic => write!(f, "drawing thread panicked"),
+            Self::RenderSpawn => write!(f, "drawing thread did not start: no memory for its stack"),
             Self::AutoFramingRange(v) => {
                 write!(f, "auto framing back porch {v} does not fit in 12 bits")
             }
@@ -144,6 +158,13 @@ fn main() -> Result<(), BootError> {
 
     probe_expected(&mut i2c)?;
 
+    // B2 (GPIO2) and R2 (GPIO20) are wired to the EVM, but RGB565 has no such bits. Hold them low:
+    // a floating DLPC input picks up noise. The drivers stay alive until `main` returns.
+    let mut b2 = PinDriver::output(p.pins.gpio2)?;
+    b2.set_low()?;
+    let mut r2 = PinDriver::output(p.pins.gpio20)?;
+    r2.set_low()?;
+
     let mut dlpc = Dlpc2607::new(i2c);
     let source = wait_for_dlpc(&mut dlpc)?;
     log::info!("DLPC answers, input source 0x{source:02X} (splash = 0x02)");
@@ -159,23 +180,51 @@ fn main() -> Result<(), BootError> {
     for gpio in video::data_gpios() {
         ffi::set_weakest_drive(gpio)?;
     }
-    show(&mut panel, TestFrame::Fill(Rgb::BLACK))?;
+    // Both frame buffers start zeroed: the output is black.
     log::info!("RGB output on: {}x{}", video::H_RES, video::V_RES);
 
     switch_to_parallel(&mut dlpc)?;
     log::info!("DLPC source: parallel RGB");
 
     // The scroll source. Drawn once here, not in the frame loop.
-    let mut card = vec![0u8; panel.frame_mut().len()];
+    let mut card = vec![0u8; panel.back_mut().len()];
     testcard::test_card(&mut card, video::H_RES.into()).map_err(BootError::Frame)?;
 
+    // Draw on core 1. Core 0 keeps the LCD interrupt that fills the bounce buffers.
+    // `ThreadSpawnConfiguration` gives the core. Rust std sets the stack size itself (4 KiB by
+    // default, too small: the thread overflowed on 2026-12-07), so `Builder` gives the stack.
+    ThreadSpawnConfiguration {
+        name: Some(c"render"),
+        pin_to_core: Some(Core::Core1),
+        ..Default::default()
+    }
+    .set()?;
+    let render = std::thread::Builder::new()
+        .stack_size(RENDER_STACK_BYTES)
+        .spawn(move || render(panel, &card))
+        .map_err(|_| BootError::RenderSpawn)?;
+    ThreadSpawnConfiguration::default().set()?;
+    render.join().map_err(|_| BootError::RenderPanic)?
+}
+
+/// Stack of the drawing thread. Frames live in PSRAM, not on the stack.
+const RENDER_STACK_BYTES: usize = 16 * 1024;
+
+/// Shows [`FRAMES`] in a loop. Runs on the drawing thread and owns the panel.
+fn render(mut panel: ffi::RgbPanel, card: &[u8]) -> Result<(), BootError> {
+    let sync = panel.frame_sync()?;
     loop {
         for (frame, time_ms) in FRAMES {
             log::info!("Frame {frame:?}");
-            if let TestFrame::Scroll = frame {
-                scroll(&mut panel, &card, Duration::from_millis(time_ms.into()))?;
+            if let TestFrame::Demo = frame {
+                demo(
+                    &mut panel,
+                    &sync,
+                    card,
+                    Duration::from_millis(time_ms.into()),
+                )?;
             } else {
-                show(&mut panel, frame)?;
+                show(&mut panel, &sync, frame)?;
                 FreeRtos::delay_ms(time_ms);
             }
         }
@@ -214,57 +263,71 @@ fn switch_to_parallel(dlpc: &mut Dlpc2607<I2cDriver<'_>>) -> Result<(), BootErro
     write_checked(dlpc, Register::Freeze, Freeze::Off.value())
 }
 
-/// Pixels to move the card on each frame of [`TestFrame::Scroll`].
-const SCROLL_STEP_PX: usize = 4;
-
-/// Scrolls `card` across the screen for `duration`. Logs, once a second, the frame rate and the
-/// average time to copy a frame and to flush it. There is no wait for VSYNC: the rate is the CPU
-/// and PSRAM limit, and the image can tear.
-fn scroll(panel: &mut ffi::RgbPanel, card: &[u8], duration: Duration) -> Result<(), BootError> {
-    let width = usize::from(video::H_RES);
+/// Runs [`testcard::Demo`] for `duration`. Each frame is drawn off screen and shown at a frame
+/// boundary, so the rate is at most the output rate (about 60 Hz). The frame rate of the last
+/// second shows on screen. The loop does not log or allocate; it logs the min, mean and max rate
+/// at the end.
+fn demo(
+    panel: &mut ffi::RgbPanel,
+    sync: &ffi::FrameSync,
+    card: &[u8],
+    duration: Duration,
+) -> Result<(), BootError> {
+    let mut demo =
+        testcard::Demo::new(video::H_RES.into(), video::V_RES.into()).map_err(BootError::Frame)?;
+    let mut label_buf = [0u8; 16];
+    let mut label_tenths = 0u32;
     let start = Instant::now();
     let mut window = Instant::now();
-    let mut offset = 0;
-    let (mut frames, mut copy, mut flush) = (0u32, Duration::ZERO, Duration::ZERO);
+    let mut window_frames = 0u32;
+    let (mut total_frames, mut min_tenths, mut max_tenths) = (0u32, u32::MAX, 0u32);
     while start.elapsed() < duration {
-        let t0 = Instant::now();
-        testcard::scroll_copy(card, panel.frame_mut(), width, offset).map_err(BootError::Frame)?;
-        let t1 = Instant::now();
-        panel.flush()?;
-        copy += t1 - t0;
-        flush += t1.elapsed();
-        frames += 1;
-        offset = (offset + SCROLL_STEP_PX) % width;
-        // Give the idle task one tick, else the task watchdog fires every 5 s.
-        // TODO: wait for VSYNC instead; it also stops the tearing.
-        FreeRtos::delay_ms(1);
-
+        let label =
+            testcard::fps_label(label_tenths, &mut label_buf).map_err(|_| BootError::Label)?;
+        demo.draw(panel.back_mut(), card, label)
+            .map_err(BootError::Frame)?;
+        panel.present(sync)?;
+        demo.step();
+        window_frames += 1;
+        total_frames += 1;
         let elapsed = window.elapsed();
         if elapsed >= Duration::from_secs(1) {
-            log::info!(
-                "scroll: {:.1} fps, copy {:.1} ms, flush {:.1} ms per frame",
-                f64::from(frames) / elapsed.as_secs_f64(),
-                copy.as_secs_f64() * 1000.0 / f64::from(frames),
-                flush.as_secs_f64() * 1000.0 / f64::from(frames),
-            );
+            // Tenths of frames per second: frames × 10 000 / milliseconds.
+            let ms = elapsed.as_millis().max(1);
+            label_tenths = u32::try_from(u128::from(window_frames) * 10_000 / ms)
+                .map_err(|_| BootError::Label)?;
+            min_tenths = min_tenths.min(label_tenths);
+            max_tenths = max_tenths.max(label_tenths);
             window = Instant::now();
-            (frames, copy, flush) = (0, Duration::ZERO, Duration::ZERO);
+            window_frames = 0;
         }
     }
+    let mean = f64::from(total_frames) / start.elapsed().as_secs_f64();
+    log::info!(
+        "demo: {total_frames} frames, mean {mean:.1} fps, min {}.{} fps, max {}.{} fps",
+        min_tenths / 10,
+        min_tenths % 10,
+        max_tenths / 10,
+        max_tenths % 10,
+    );
     Ok(())
 }
 
-/// Draws `frame` into the frame buffer and flushes it to PSRAM.
-fn show(panel: &mut ffi::RgbPanel, frame: TestFrame) -> Result<(), BootError> {
-    let buf = panel.frame_mut();
+/// Draws `frame` off screen and shows it.
+fn show(
+    panel: &mut ffi::RgbPanel,
+    sync: &ffi::FrameSync,
+    frame: TestFrame,
+) -> Result<(), BootError> {
+    let buf = panel.back_mut();
     match frame {
         TestFrame::Fill(color) => testcard::fill(buf, color),
         TestFrame::BitBars => testcard::bit_bars(buf, video::H_RES.into()),
         TestFrame::Card => testcard::test_card(buf, video::H_RES.into()),
-        TestFrame::Scroll => testcard::fill(buf, Rgb::BLACK),
+        TestFrame::Demo => testcard::fill(buf, Rgb::BLACK),
     }
     .map_err(BootError::Frame)?;
-    panel.flush()?;
+    panel.present(sync)?;
     Ok(())
 }
 
