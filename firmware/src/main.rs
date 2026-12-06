@@ -1,22 +1,28 @@
 //! Filmoskop firmware.
 //!
-//! Bring-up step: check the I2C devices, wait for the DLPC2607, then show its internal test
-//! patterns in a loop. The parallel video interface is not used yet.
+//! Bring-up step: check the I2C devices, wait for the DLPC2607, start the parallel RGB output,
+//! switch the DLPC to it and show test frames in a loop: solid fills, then one-bit bars for the pin
+//! map.
 
 #[expect(
     unsafe_code,
     reason = "FFI to ESP-IDF. All unsafe code is in this module."
 )]
 mod ffi;
+mod video;
 
 use core::fmt;
 
-use dlpc2607::{Dlpc2607, InputSource, Register, Resolution, TestPattern};
+use dlpc2607::{
+    AutoFraming, Count12, Dlpc2607, Freeze, InputSource, ParallelPolarity, PixelFormat, Register,
+    Resolution,
+};
 use esp_idf_svc::hal::delay::{FreeRtos, TickType};
 use esp_idf_svc::hal::i2c::{I2cConfig, I2cDriver, I2cError};
 use esp_idf_svc::hal::peripherals::Peripherals;
 use esp_idf_svc::hal::units::FromValueType;
 use esp_idf_svc::sys::{self, EspError};
+use testcard::{FrameError, Rgb};
 
 /// I2C clock. Slow for the first bring-up on dupont wires.
 const I2C_HZ: u32 = 100_000;
@@ -29,16 +35,26 @@ const PROBE_TIMEOUT_MS: u64 = 100;
 const DLPC_POLL_COUNT: u32 = 50;
 const DLPC_POLL_INTERVAL_MS: u32 = 100;
 
-/// Time to show each test pattern.
-const PATTERN_TIME_MS: u32 = 3000;
+/// Wait after a source change before unfreeze: at least one frame (DLPU013 §5.2).
+const SOURCE_SETTLE_MS: u32 = 50;
 
-const PATTERNS: [TestPattern; 6] = [
-    TestPattern::Black,
-    TestPattern::White,
-    TestPattern::Red,
-    TestPattern::Green,
-    TestPattern::Blue,
-    TestPattern::VerticalGrayRamp,
+/// Time to show each test frame.
+const FRAME_TIME_MS: u32 = 4000;
+
+/// Test frames, in display order.
+#[derive(Debug, Clone, Copy)]
+enum TestFrame {
+    Fill(Rgb),
+    BitBars,
+}
+
+const FRAMES: [TestFrame; 6] = [
+    TestFrame::Fill(Rgb::RED),
+    TestFrame::Fill(Rgb::GREEN),
+    TestFrame::Fill(Rgb::BLUE),
+    TestFrame::Fill(Rgb::WHITE),
+    TestFrame::Fill(Rgb::BLACK),
+    TestFrame::BitBars,
 ];
 
 /// Failures during boot.
@@ -63,6 +79,12 @@ enum BootError {
         wrote: u32,
         read: u32,
     },
+    /// The RGB panel did not start.
+    Panel(ffi::RgbPanelError),
+    /// The frame buffer does not match the frame geometry.
+    Frame(FrameError),
+    /// An auto framing back porch does not fit in 12 bits.
+    AutoFramingRange(u16),
 }
 
 /// ESP-IDF prints the `Debug` form when `main` returns an error, so it has the full message.
@@ -84,6 +106,11 @@ impl fmt::Debug for BootError {
             Self::Dlpc(err) => write!(f, "DLPC I2C transfer failed: {err:?}"),
             Self::Readback { reg, wrote, read } => {
                 write!(f, "DLPC {reg:?}: wrote 0x{wrote:08X}, read 0x{read:08X}")
+            }
+            Self::Panel(err) => write!(f, "RGB panel did not start: {err:?}"),
+            Self::Frame(err) => write!(f, "frame buffer does not match the frame: {err:?}"),
+            Self::AutoFramingRange(v) => {
+                write!(f, "auto framing back porch {v} does not fit in 12 bits")
             }
         }
     }
@@ -117,24 +144,74 @@ fn main() -> Result<(), BootError> {
     let source = wait_for_dlpc(&mut dlpc)?;
     log::info!("DLPC answers, input source 0x{source:02X} (splash = 0x02)");
 
-    // docs/03-dlp2000-startup.md §8: source = test pattern, resolution nHD, then the pattern.
-    write_checked(
-        &mut dlpc,
-        Register::InputSource,
-        InputSource::TestPattern.value(),
-    )?;
-    write_checked(
-        &mut dlpc,
-        Register::Resolution,
-        Resolution::NhdLandscape.value(),
-    )?;
+    // VSYNC is on GPIO46 (VDD_IO_5). The domain must have 3.3 V before the panel drives the pin.
+    let _vdd_io_5 = ffi::ldo_acquire(video::VDD_IO_5_LDO_CHANNEL, video::VDD_IO_5_MV)?;
+    // Video runs before the DLPC changes source (docs/03-dlp2000-startup.md §6).
+    let mut panel = ffi::RgbPanel::new(&video::panel_config(), testcard::BYTES_PER_PIXEL)
+        .map_err(BootError::Panel)?;
+    // A white frame switches 18 data lines at the same time. With full drive this gave ground
+    // bounce on the dupont wires: blocks shift and the frame breaks (seen on 2026-12-06).
+    // PCLK, HSYNC and VSYNC keep the default drive.
+    for gpio in video::data_gpios() {
+        ffi::set_weakest_drive(gpio)?;
+    }
+    show(&mut panel, TestFrame::Fill(Rgb::BLACK))?;
+    log::info!("RGB output on: {}x{}", video::H_RES, video::V_RES);
+
+    switch_to_parallel(&mut dlpc)?;
+    log::info!("DLPC source: parallel RGB");
+
     loop {
-        for pattern in PATTERNS {
-            write_checked(&mut dlpc, Register::TestPattern, pattern.value())?;
-            log::info!("Test pattern {pattern:?}");
-            FreeRtos::delay_ms(PATTERN_TIME_MS);
+        for frame in FRAMES {
+            show(&mut panel, frame)?;
+            log::info!("Frame {frame:?}");
+            FreeRtos::delay_ms(FRAME_TIME_MS);
         }
     }
+}
+
+/// Switches the DLPC to the parallel input, with the display frozen during the change
+/// (DLPU013 §5.2). There is no DATEN wire, so the DLPC makes it with auto framing.
+fn switch_to_parallel(dlpc: &mut Dlpc2607<I2cDriver<'_>>) -> Result<(), BootError> {
+    let hbp = Count12::new(video::AUTO_FRAMING_HBP)
+        .ok_or(BootError::AutoFramingRange(video::AUTO_FRAMING_HBP))?;
+    let vbp = Count12::new(video::AUTO_FRAMING_VBP)
+        .ok_or(BootError::AutoFramingRange(video::AUTO_FRAMING_VBP))?;
+    // Must agree with `video::panel_config`: active low sync, data stable on the rising edge.
+    // DATEN polarity is the reset value; auto framing makes DATEN.
+    let polarity = ParallelPolarity {
+        hsync_active_high: false,
+        vsync_active_high: false,
+        sample_on_falling_edge: false,
+        daten_active_high: true,
+    };
+
+    write_checked(dlpc, Register::Freeze, Freeze::On.value())?;
+    write_checked(dlpc, Register::InputSource, InputSource::Parallel.value())?;
+    write_checked(dlpc, Register::Resolution, Resolution::NhdLandscape.value())?;
+    write_checked(
+        dlpc,
+        Register::PixelFormat,
+        PixelFormat::Rgb888Bus24.value(),
+    )?;
+    write_checked(dlpc, Register::ParallelPolarity, polarity.value())?;
+    write_checked(dlpc, Register::AutoFramingHorizontalBackPorch, hbp.value())?;
+    write_checked(dlpc, Register::AutoFramingVerticalBackPorch, vbp.value())?;
+    write_checked(dlpc, Register::AutoFraming, AutoFraming::On.value())?;
+    FreeRtos::delay_ms(SOURCE_SETTLE_MS);
+    write_checked(dlpc, Register::Freeze, Freeze::Off.value())
+}
+
+/// Draws `frame` into the frame buffer and flushes it to PSRAM.
+fn show(panel: &mut ffi::RgbPanel, frame: TestFrame) -> Result<(), BootError> {
+    let buf = panel.frame_mut();
+    match frame {
+        TestFrame::Fill(color) => testcard::fill(buf, color),
+        TestFrame::BitBars => testcard::bit_bars(buf, video::H_RES.into()),
+    }
+    .map_err(BootError::Frame)?;
+    panel.flush()?;
+    Ok(())
 }
 
 /// Devices that must answer on the I2C bus. A full scan is not used: the old ESP-IDF I2C driver

@@ -1,8 +1,9 @@
 //! Calls into ESP-IDF. This is the only module with unsafe code.
 
-use core::ffi::c_char;
+use core::ffi::{c_char, c_int, c_void};
+use core::ptr;
 
-use esp_idf_svc::sys;
+use esp_idf_svc::sys::{self, EspError, esp};
 
 /// Application descriptor. The bootloader and the `app_init` log read it.
 ///
@@ -70,4 +71,131 @@ const fn log2(v: u32) -> u8 {
 pub(crate) fn psram_size() -> usize {
     // SAFETY: ESP-IDF initializes PSRAM before `main`. The function only reads state.
     unsafe { sys::esp_psram_get_size() }
+}
+
+/// An LDO channel that this firmware owns. The channel stays on: the firmware never releases it.
+#[derive(Debug)]
+pub(crate) struct LdoChannel {
+    _handle: sys::esp_ldo_channel_handle_t,
+}
+
+/// Sets LDO channel `chan_id` (1 = `LDO_VO1`) to `voltage_mv` and keeps it on.
+pub(crate) fn ldo_acquire(chan_id: c_int, voltage_mv: c_int) -> Result<LdoChannel, EspError> {
+    let config = sys::esp_ldo_channel_config_t {
+        chan_id,
+        voltage_mv,
+        ..Default::default()
+    };
+    let mut handle = ptr::null_mut();
+    // SAFETY: `config` and `handle` are valid for the duration of the call.
+    esp!(unsafe { sys::esp_ldo_acquire_channel(&raw const config, &raw mut handle) })?;
+    Ok(LdoChannel { _handle: handle })
+}
+
+/// An RGB LCD panel with one frame buffer that the driver allocated. The panel is never deleted, so
+/// the frame buffer stays valid.
+#[derive(Debug)]
+pub(crate) struct RgbPanel {
+    handle: sys::esp_lcd_panel_handle_t,
+    frame: *mut u8,
+    frame_len: usize,
+    h_res: c_int,
+    v_res: c_int,
+}
+
+/// Failures of [`RgbPanel::new`].
+pub(crate) enum RgbPanelError {
+    /// An ESP-IDF call failed.
+    Esp(EspError),
+    /// The resolution does not fit in `c_int`, or the frame size does not fit in `usize`.
+    BadSize,
+    /// The driver returned a null frame buffer.
+    NoFrameBuffer,
+}
+
+impl core::fmt::Debug for RgbPanelError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Self::Esp(err) => write!(f, "ESP-IDF call failed: {err}"),
+            Self::BadSize => write!(f, "resolution or frame size out of range"),
+            Self::NoFrameBuffer => write!(f, "driver returned no frame buffer"),
+        }
+    }
+}
+
+impl From<EspError> for RgbPanelError {
+    fn from(err: EspError) -> Self {
+        Self::Esp(err)
+    }
+}
+
+impl RgbPanel {
+    /// Creates and starts the panel. Output starts immediately, from a zeroed (black) frame buffer.
+    /// `bytes_per_pixel` must agree with `config.bits_per_pixel`.
+    pub(crate) fn new(
+        config: &sys::esp_lcd_rgb_panel_config_t,
+        bytes_per_pixel: usize,
+    ) -> Result<Self, RgbPanelError> {
+        let h_res = c_int::try_from(config.timings.h_res).map_err(|_| RgbPanelError::BadSize)?;
+        let v_res = c_int::try_from(config.timings.v_res).map_err(|_| RgbPanelError::BadSize)?;
+        let frame_len = usize::try_from(config.timings.h_res)
+            .ok()
+            .zip(usize::try_from(config.timings.v_res).ok())
+            .and_then(|(h, v)| h.checked_mul(v))
+            .and_then(|px| px.checked_mul(bytes_per_pixel))
+            .ok_or(RgbPanelError::BadSize)?;
+
+        let mut handle = ptr::null_mut();
+        // SAFETY: `config` and `handle` are valid for the duration of the call.
+        esp!(unsafe { sys::esp_lcd_new_rgb_panel(config, &raw mut handle) })?;
+        // SAFETY: `handle` comes from `esp_lcd_new_rgb_panel` above.
+        esp!(unsafe { sys::esp_lcd_panel_reset(handle) })?;
+        // SAFETY: `handle` comes from `esp_lcd_new_rgb_panel` above.
+        esp!(unsafe { sys::esp_lcd_panel_init(handle) })?;
+
+        let mut frame: *mut c_void = ptr::null_mut();
+        // SAFETY: `fb_num` = 1 and one output pointer, as the variadic function expects.
+        esp!(unsafe { sys::esp_lcd_rgb_panel_get_frame_buffer(handle, 1, &raw mut frame) })?;
+        if frame.is_null() {
+            return Err(RgbPanelError::NoFrameBuffer);
+        }
+        Ok(Self {
+            handle,
+            frame: frame.cast(),
+            frame_len,
+            h_res,
+            v_res,
+        })
+    }
+
+    /// The frame buffer. Call [`RgbPanel::flush`] after a change.
+    pub(crate) fn frame_mut(&mut self) -> &mut [u8] {
+        // SAFETY: the driver allocated `frame_len` bytes at `frame` and never frees them (the panel
+        // is never deleted). `&mut self` gives one Rust borrow at a time. The DMA only reads the
+        // buffer; a write during a frame gives a visible tear, not invalid memory.
+        unsafe { core::slice::from_raw_parts_mut(self.frame, self.frame_len) }
+    }
+
+    /// Writes the CPU cache of the frame buffer back to PSRAM, so the DMA sends the new pixels.
+    pub(crate) fn flush(&mut self) -> Result<(), EspError> {
+        // SAFETY: `frame` is the frame buffer of this panel, so the driver only syncs the cache and
+        // does not copy.
+        esp!(unsafe {
+            sys::esp_lcd_panel_draw_bitmap(
+                self.handle,
+                0,
+                0,
+                self.h_res,
+                self.v_res,
+                self.frame.cast(),
+            )
+        })
+    }
+}
+
+/// Sets the output drive strength of `gpio` to the weakest level (`GPIO_DRIVE_CAP_0`).
+/// Slower edges cause less ground bounce when many lines switch at the same time.
+pub(crate) fn set_weakest_drive(gpio: c_int) -> Result<(), EspError> {
+    // SAFETY: the function only writes the IO MUX register of `gpio`. ESP-IDF checks the number.
+    esp!(unsafe { sys::gpio_set_drive_capability(gpio, sys::gpio_drive_cap_t_GPIO_DRIVE_CAP_0) })
 }

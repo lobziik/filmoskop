@@ -1,0 +1,12 @@
+[package]
+name = "testcard"
+version = "0.1.0"
+description = "Test frames for the parallel RGB video path: solid fills and one-bit bars."
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+
+[lints]
+workspace = true

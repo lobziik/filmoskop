@@ -76,6 +76,7 @@ workspace = true
 
 [dependencies]
 dlpc2607 = { path = "../crates/dlpc2607", version = "0.1.0" }
+testcard = { path = "../crates/testcard", version = "0.1.0" }
 esp-idf-svc = "0.54.2"
 log = "0.4"
 

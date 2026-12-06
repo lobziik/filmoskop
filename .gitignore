@@ -11,3 +11,6 @@ docs/dlp2000-reference
 /firmware/target/
 /firmware/.embuild/
 /firmware/managed_components/
+
+# Scratch files: videos and photos from hardware tests.
+tmp/

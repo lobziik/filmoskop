@@ -624,6 +624,7 @@ dependencies = [
  "embuild",
  "esp-idf-svc",
  "log",
+ "testcard",
 ]
 
 [[package]]
@@ -1314,6 +1315,10 @@ dependencies = [
  "rustix 1.1.6",
  "windows-sys 0.61.2",
 ]
+
+[[package]]
+name = "testcard"
+version = "0.1.0"
 
 [[package]]
 name = "thiserror"
