@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Filmoskop: схема подключения прототипа</title>
+<!--
+  Интерактивная схема проводов: ESP32-P4-ETH на макетке 1, макетка 2 с рейками, DLPDLCR2000EVM.
+  Источник распиновки: docs/02-eth-proto-pinmap.md. Открыть файл в браузере, сервер не нужен.
+-->
+<style>
+  :root {
+    --bg: #f4f2ec; --card: #fff; --ink: #1d1d1b; --muted: #6d6a62; --line: #dcd8cc;
+    --warn: #c62828; --ok: #2e7d32; --accent: #1e5bb8;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); }
+  header { padding: 16px 20px 4px; }
+  h1 { font-size: 19px; margin: 0 0 4px; }
+  h2 { font-size: 14px; margin: 0 0 8px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+  .sub { color: var(--muted); max-width: 980px; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 16px; padding: 12px 20px 24px; align-items: start; }
+  @media (max-width: 1200px) { main { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+  .stack > * + * { margin-top: 12px; }
+  #diagram { position: sticky; top: 10px; }
+  svg { width: 100%; height: auto; display: block; user-select: none; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .seg button { border: 0; background: #fff; padding: 5px 10px; font: inherit; cursor: pointer; }
+  .seg button + button { border-left: 1px solid var(--line); }
+  .seg button.on { background: var(--ink); color: #fff; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .row + .row { margin-top: 8px; }
+  .lbl { color: var(--muted); min-width: 120px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; background: #fff; cursor: pointer; font: inherit; }
+  .chip.off { opacity: .4; text-decoration: line-through; }
+  .sw { display: inline-block; width: 14px; height: 14px; border-radius: 3px; border: 1px solid #0005; vertical-align: -2px; }
+  table { width: 100%; border-collapse: collapse; }
+  td { padding: 4px 4px; border-top: 1px solid var(--line); vertical-align: top; }
+  tr.w { cursor: pointer; }
+  tr.w:hover, tr.w.hl { background: #fff6d6; }
+  tr.w.done td:not(:first-child) { color: var(--muted); text-decoration: line-through; }
+  tr.w.hidden { display: none; }
+  tr.step td { background: #f7f6f2; font-weight: 600; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .03em; }
+  .mono { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 12px; }
+  .warn { color: var(--warn); }
+  .note { color: var(--muted); font-size: 12.5px; }
+  ol, ul { margin: 0; padding-left: 20px; }
+  li + li { margin-top: 4px; }
+  #tip { position: fixed; pointer-events: none; background: #1d1d1b; color: #fff; padding: 6px 9px; border-radius: 6px; font-size: 12.5px; max-width: 360px; display: none; z-index: 10; }
+  #tip b { color: #ffd54f; }
+  .legend { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px 10px; font-size: 12.5px; }
+  .legend .over { color: var(--warn); font-weight: 700; }
+  .badge { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 12px; background: #fdecea; color: var(--warn); }
+  .badge.ok { background: #e8f5e9; color: var(--ok); }
+  button.link { border: 0; background: none; color: var(--accent); cursor: pointer; padding: 0; font: inherit; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Filmoskop: схема подключения прототипа</h1>
+  <div class="sub">
+    ESP32-P4-ETH на макетке 1 (ряд 1: GPIO54 слева, VBUS справа), DLPDLCR2000EVM. Этап 1 (проектор) обходится одной макеткой, макетка 2 нужна для модулей ввода.
+    Провода: лента дюпонов, 10 цветов по 4 штуки. Данные RGB окрашены по номеру бита, как в цветовой маркировке
+    резисторов: 2 красный, 3 оранжевый, 4 жёлтый, 5 зелёный, 6 синий, 7 фиолетовый. Земля чёрная, 3.3 В красный.
+    Наведи на провод или строку списка, чтобы подсветить. Галочки сохраняются в браузере.
+  </div>
+</header>
+
+<main>
+  <div class="card" id="diagram">
+    <svg id="svg" viewBox="0 0 960 600" aria-label="Схема проводов"></svg>
+  </div>
+
+  <div class="stack">
+    <div class="card">
+      <h2>Вид</h2>
+      <div class="row"><span class="lbl">Этап</span>
+        <div class="seg" id="stage">
+          <button data-v="1">1: проектор</button><button data-v="all">всё, с вводом</button>
+        </div>
+      </div>
+      <div class="row"><span class="lbl">Группы</span><div class="chips" id="groups"></div></div>
+      <div class="row"><span class="lbl">Подключённые</span>
+        <div class="seg" id="donemode"><button data-v="dim">приглушить</button><button data-v="hide">скрыть</button></div>
+        <button class="link" id="reset">сбросить галочки</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Ориентация разъёмов EVM</h2>
+      <div class="row"><b>P2</b> <span class="badge" id="badge-P2"></span></div>
+      <div class="row"><span class="lbl">Пин 1</span>
+        <div class="seg" id="P2-pin1"><button data-v="top">у DC-гнезда</button><button data-v="bottom">у оптики</button></div>
+      </div>
+      <div class="row"><span class="lbl">Нечётные</span>
+        <div class="seg" id="P2-odd"><button data-v="outer">у края платы</button><button data-v="inner">ближе к центру</button></div>
+      </div>
+      <p class="note">
+        Прозвонка 2026-12-06, щуп на корпусе DC-гнезда: P2.1 и P2.2 у DC-гнезда звонятся, 3 нет. На другом конце 44–46 звонятся,
+        43 нет. 43 у края платы, 44 ближе к центру.
+      </p>
+      <div class="row"><b>P1</b> <span class="badge" id="badge-P1"></span></div>
+      <div class="row"><span class="lbl">Пин 1</span>
+        <div class="seg" id="P1-pin1"><button data-v="top">у DC-гнезда</button><button data-v="bottom">у оптики</button></div>
+      </div>
+      <div class="row"><span class="lbl">Нечётные</span>
+        <div class="seg" id="P1-odd"><button data-v="outer">у края платы</button><button data-v="inner">ближе к центру</button></div>
+      </div>
+      <p class="note">
+        Рис. 13 DLPU049C это вид сверху, фото совпадает: у обоих разъёмов нечётные в левом столбце. У P2 это край платы,
+        у P1 центр: разъёмы стоят в одну сторону, не зеркально. Прозвонка 2026-12-06: P1.1 и P1.2 на земле (на рисунке
+        ошибочно N/A), 3 и 4 обрыв, 25 обрыв, 26 около 4 кОм (GPIO_INIT_DONE).
+      </p>
+    </div>
+
+    <div class="card">
+      <h2>Провода</h2>
+      <table id="list"></table>
+    </div>
+
+    <div class="card">
+      <h2>Цвета: занято из 4</h2>
+      <div class="legend" id="legend"></div>
+      <p class="note" id="legend-note"></p>
+    </div>
+
+    <div class="card">
+      <h2>Порядок включения</h2>
+      <ol>
+        <li>Все провода на месте, всё без питания. HOST_PRESENTZ (P2.43) на земле.</li>
+        <li>Плата ESP: USB-C. Прошивка пока не трогает видеолинии, они в высоком импедансе.</li>
+        <li>3.3 В приходит на VINTF (P2.3) вместе с платой ESP.</li>
+        <li>EVM: 5 В в DC-гнездо J2 (центр +, 2–3 А).</li>
+        <li>Выключать в обратном порядке: сначала 5 В EVM.</li>
+      </ol>
+      <p class="note">Пока EVM без своих 5 В, не выставлять видеолинии в 1: EVM будет питаться через защитные диоды входов.</p>
+    </div>
+
+    <div class="card">
+      <h2>Не трогать на гребёнке</h2>
+      <ul>
+        <li><b>40 VBUS</b> и <b>39 VSYS</b> (ряды 1–2 справа): 5 В. GPIO от них сгорит.</li>
+        <li><b>37 3V3_EN</b> (ряд 4 справа): на земле гасит 3.3 В. Стоит между 3V3 и GND.</li>
+        <li><b>30 ESP_EN</b> (ряд 11 справа): на земле сбрасывает чип.</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h2>Допущения</h2>
+      <ul class="note">
+        <li>Ширина платы как у Pico (0.7″): ножки в колонках c и h, свободны a–b и i–j. Если плата шире, свободных дырок меньше: бери любую свободную в том же ряду.</li>
+        <li>У EVM сверху гнёзда (кейп для BeagleBone), в них идут штыри дюпонов.</li>
+        <li>Этап 1 обходится одной макеткой: земля для неиспользуемых входов идёт с правой рейки «−» макетки 1 (внешняя, синяя). Все её провода в рядах 17–25. На некоторых макетках рейка разрезана посередине: эти ряды в одной половине, но проверь прозвонкой.</li>
+        <li>Левые рейки макетки 2: внешняя «−», внутренняя «+».</li>
+        <li>Этап 2 (модули ввода) нарисован до шин на макетке 2. Сами модули ставятся рядом короткими перемычками: PN532 и AS5600 на ряды 3 (SDA) и 4 (SCL) и рейки, TSOP на ряд 10, концевик между рядом 14 и рейкой «−».</li>
+      </ul>
+    </div>
+  </div>
+</main>
+<div id="tip"></div>
+
+<script>
+"use strict";
+
+// ---------- Данные ----------
+
+const COLORS = {
+  brown: "#8d5524", red: "#e53935", orange: "#fb8c00", yellow: "#fdd835", green: "#43a047",
+  blue: "#1e88e5", violet: "#8e24aa", grey: "#9e9e9e", white: "#f7f7f7", black: "#1b1b1b",
+};
+const COLOR_RU = {
+  brown: "коричневый", red: "красный", orange: "оранжевый", yellow: "жёлтый", green: "зелёный",
+  blue: "синий", violet: "фиолетовый", grey: "серый", white: "белый", black: "чёрный",
+};
+const WIRES_PER_COLOR = 4;
+
+// Гребёнка ESP32-P4-ETH, схема Waveshare Rev1.1, блок Interface.
+const ESP_PINS = {
+  1: "GPIO54", 2: "GPIO19", 3: "GND", 4: "GPIO18", 5: "GPIO17", 6: "GPIO16", 7: "GPIO15", 8: "GND",
+  9: "GPIO14", 10: "GPIO6", 11: "GPIO5", 12: "GPIO4", 13: "GND", 14: "GPIO3", 15: "GPIO2",
+  16: "GPIO8 SCL", 17: "GPIO7 SDA", 18: "GND", 19: "GPIO24 D−", 20: "GPIO25 D+",
+  21: "GPIO48", 22: "GPIO47", 23: "GND", 24: "GPIO46", 25: "GPIO33", 26: "GPIO32", 27: "GPIO27",
+  28: "GND", 29: "GPIO26", 30: "ESP_EN", 31: "GPIO23", 32: "GPIO22", 33: "GND", 34: "GPIO21",
+  35: "GPIO20", 36: "3V3", 37: "3V3_EN", 38: "GND", 39: "VSYS 5V", 40: "VBUS 5V",
+};
+const FORBIDDEN = { 30: "сброс чипа", 37: "гасит 3.3 В", 39: "5 В", 40: "5 В" };
+
+// DLPU049C, рис. 13. Бит DLPC после «=»: TIDRS01, листы 3 и 6. P1.1/2 = GND по схеме (на рисунке N/A).
+const EVM_PINS = {
+  P1: {
+    1: "GND", 2: "GND", 11: "Data18=R1", 12: "Data19=G1", 13: "Data22=G0", 14: "Data21=R0", 15: "Data16=R2",
+    16: "Data17=B2", 17: "Data20=B1", 18: "GPIO5", 19: "Data23=B0", 26: "GPIO_INIT_DONE", 27: "VSYNC", 28: "PCLK",
+    29: "HSYNC", 30: "DATAEN", 31: "Data14=B6", 32: "Data15=B7", 33: "Data13=B5", 34: "Data11=B3", 35: "Data12=B4",
+    36: "Data10=G7", 37: "Data8=G5", 38: "Data9=G6", 39: "Data6=G3", 40: "Data7=G4", 41: "Data4=R7", 42: "Data5=G2",
+    43: "Data2=R5", 44: "Data3=R6", 45: "Data0=R3", 46: "Data1=R4",
+  },
+  P2: {
+    1: "GND", 2: "GND", 3: "VINTF", 15: "PROJ_ON_EXT", 19: "EXT_SCL", 20: "EXT_SDA",
+    43: "HOST_PRESENTZ", 44: "GND", 45: "GND", 46: "GND",
+  },
+};
+const evmName = (h, n) => EVM_PINS[h][n] || "N/A";
+
+const GROUPS = {
+  gnd: "земля", ctrl: "питание, I2C", R: "R", G: "G", B: "B", sync: "синхро", in: "ввод (этап 2)",
+};
+const STEPS = {
+  1: "1. Земля ESP → правая рейка «−» макетки 1",
+  2: "2. Земли ESP → P2 и P1",
+  3: "3. Неиспользуемые входы → рейка «−»",
+  4: "4. VINTF и I2C",
+  5: "5. Данные: синий канал",
+  6: "6. Данные: зелёный канал",
+  7: "7. Данные: красный канал",
+  8: "8. Синхросигналы, провода короче",
+  9: "9. Этап 2: модули ввода",
+};
+
+// Концы проводов.
+const esp = (pin, hole) => ({ k: "esp", pin, hole: hole || (pin <= 20 ? "a" : "j") });
+const evm = (h, pin) => ({ k: "evm", h, pin });
+const rail1Minus = (row) => ({ k: "rail", bb: 1, rail: "R-", row }); // правая «−» макетки 1, ближе к EVM
+const rail2Minus = (row) => ({ k: "rail", bb: 2, rail: "L-", row });
+const rail2Plus = (row) => ({ k: "rail", bb: 2, rail: "L+", row });
+const hole2 = (row, col) => ({ k: "bb", bb: 2, row, col });
+
+const WIRES = [];
+function wire(id, stage, group, step, color, label, from, to, note) {
+  WIRES.push({ id, stage, group, step, color, label, from, to, note: note || "" });
+}
+
+// Этап 1: проектор.
+wire("gnd-feed", 1, "gnd", 1, "black", "GND → рейка −", esp(23), rail1Minus(17),
+  "Земля ESP (пин 23) на правую рейку «−» макетки 1. Одного провода хватает: по рейке идут только подтяжки входов, тока нет.");
+wire("gnd-p2-1", 1, "gnd", 2, "black", "GND → P2.1", esp(38), evm("P2", 1), "Общая земля с EVM.");
+wire("gnd-p1-1", 1, "gnd", 2, "black", "GND → P1.1", esp(28), evm("P1", 1),
+  "P1.1 на земле по схеме TIDRS01 (на рис. 13 ошибочно N/A), прозвонка подтвердила. Земля рядом с видеолиниями, пин 28 гребёнки рядом с PCLK.");
+wire("tie-d18", 1, "gnd", 3, "brown", "Data18 (R1) → GND", rail1Minus(19), evm("P1", 11), "Младшие биты (R0/R1, G0/G1, B0/B1): на землю, иначе вход висит.");
+wire("tie-d19", 1, "gnd", 3, "brown", "Data19 (G1) → GND", rail1Minus(20), evm("P1", 12));
+wire("tie-d20", 1, "gnd", 3, "brown", "Data20 (B1) → GND", rail1Minus(21), evm("P1", 17));
+wire("tie-d21", 1, "gnd", 3, "brown", "Data21 (R0) → GND", rail1Minus(22), evm("P1", 14));
+wire("tie-d22", 1, "gnd", 3, "grey", "Data22 (G0) → GND", rail1Minus(23), evm("P1", 13));
+wire("tie-d23", 1, "gnd", 3, "grey", "Data23 (B0) → GND", rail1Minus(24), evm("P1", 19));
+wire("tie-hp", 1, "gnd", 3, "grey", "HOST_PRESENTZ → GND", rail1Minus(25), evm("P2", 43),
+  "Обязательно. Иначе EVM сам даёт 1.8 В на VINTF и спорит с нашими 3.3 В. Только на землю, не на GPIO: подтяжка к SYSPWR.");
+wire("vintf", 1, "ctrl", 4, "red", "3V3 → VINTF", esp(36, "j"), evm("P2", 3), "Питание интерфейса EVM от 3.3 В платы.");
+wire("scl", 1, "ctrl", 4, "yellow", "SCL → EXT_SCL", esp(16, "a"), evm("P2", 19), "Цвета как у STEMMA QT/Qwiic: SCL жёлтый.");
+wire("sda", 1, "ctrl", 4, "blue", "SDA → EXT_SDA", esp(17, "a"), evm("P2", 20), "SDA синий.");
+wire("b2", 1, "B", 5, "red", "B2 GPIO2 → Data17", esp(15), evm("P1", 16));
+wire("b3", 1, "B", 5, "orange", "B3 GPIO3 → Data11", esp(14), evm("P1", 34));
+wire("b4", 1, "B", 5, "yellow", "B4 GPIO4 → Data12", esp(12), evm("P1", 35));
+wire("b5", 1, "B", 5, "green", "B5 GPIO5 → Data13", esp(11), evm("P1", 33));
+wire("b6", 1, "B", 5, "blue", "B6 GPIO6 → Data14", esp(10), evm("P1", 31));
+wire("b7", 1, "B", 5, "violet", "B7 GPIO14 → Data15", esp(9), evm("P1", 32));
+wire("g2", 1, "G", 6, "red", "G2 GPIO15 → Data5", esp(7), evm("P1", 42));
+wire("g3", 1, "G", 6, "orange", "G3 GPIO16 → Data6", esp(6), evm("P1", 39));
+wire("g4", 1, "G", 6, "yellow", "G4 GPIO17 → Data7", esp(5), evm("P1", 40));
+wire("g5", 1, "G", 6, "green", "G5 GPIO18 → Data8", esp(4), evm("P1", 37));
+wire("g6", 1, "G", 6, "blue", "G6 GPIO19 → Data9", esp(2), evm("P1", 38));
+wire("g7", 1, "G", 6, "violet", "G7 GPIO54 → Data10", esp(1), evm("P1", 36));
+wire("r2", 1, "R", 7, "red", "R2 GPIO20 → Data16", esp(35), evm("P1", 15));
+wire("r3", 1, "R", 7, "orange", "R3 GPIO21 → Data0", esp(34), evm("P1", 45));
+wire("r4", 1, "R", 7, "yellow", "R4 GPIO22 → Data1", esp(32), evm("P1", 46));
+wire("r5", 1, "R", 7, "green", "R5 GPIO23 → Data2", esp(31), evm("P1", 43));
+wire("r6", 1, "R", 7, "blue", "R6 GPIO26 → Data3", esp(29), evm("P1", 44));
+wire("r7", 1, "R", 7, "violet", "R7 GPIO27 → Data4", esp(27), evm("P1", 41));
+wire("pclk", 1, "sync", 8, "white", "PCLK GPIO32 → PCLK", esp(26), evm("P1", 28), "Самый короткий провод из всех. Фронты ≤ 4 нс.");
+wire("hsync", 1, "sync", 8, "white", "HSYNC GPIO33 → HSYNC", esp(25), evm("P1", 29));
+wire("vsync", 1, "sync", 8, "white", "VSYNC GPIO46 → VSYNC", esp(24), evm("P1", 27), "GPIO46 в домене VDD_IO_5: прошивка включает LDO VO4 на 3.3 В.");
+
+// Этап 2: ввод. Остатки ленты, до шин на макетке 2.
+wire("in-gnd", 2, "in", 9, "black", "рейка − → рейка − М2", rail1Minus(28), rail2Minus(6), "Перенос земли на макетку 2 для модулей.");
+wire("in-3v3", 2, "in", 9, "orange", "3V3 → рейка +", esp(36, "i"), rail2Plus(5),
+  "Красных не осталось: все 4 ушли на бит 2 и VINTF. Пометь провод.");
+wire("in-sda", 2, "in", 9, "white", "SDA → шина, ряд 3", esp(17, "b"), hole2(3, "a"), "PN532 и AS5600 SDA в ряд 3.");
+wire("in-scl", 2, "in", 9, "grey", "SCL → шина, ряд 4", esp(16, "b"), hole2(4, "a"), "PN532 и AS5600 SCL в ряд 4.");
+wire("in-ir", 2, "in", 9, "green", "GPIO47 → TSOP OUT", esp(22), hole2(10, "a"),
+  "TSOP: 1 OUT, 2 GND, 3 VS. VS от рейки + через 100 Ом, 4.7 мкФ + 0.1 мкФ на землю.");
+wire("in-sw", 2, "in", 9, "violet", "GPIO48 → концевик", esp(21), hole2(14, "a"), "Концевик между рядом 14 и рейкой «−». Подтяжка внутренняя.");
+
+// ---------- Геометрия ----------
+
+const P = 14; // шаг макетки, 2.54 мм
+const BB_COLS = { "L-": 0, "L+": 1, a: 2.6, b: 3.6, c: 4.6, d: 5.6, e: 6.6, f: 9.6, g: 10.6, h: 11.6, i: 12.6, j: 13.6, "R+": 15.2, "R-": 16.2 };
+const BB = { 1: { x: 24, y: 64 }, 2: { x: 292, y: 64 } };
+const BB_W = 17.4 * P + 24;
+const BB_ROWS = 30;
+const EVM = { x: 600, y: 70, w: 330, h: 470 };
+const HEADER_ROWS = 23;
+
+const espRow = (pin) => (pin <= 20 ? pin : 41 - pin);
+const espSide = (pin) => (pin <= 20 ? "L" : "R");
+
+function bbXY(bb, row, col) {
+  if (!(col in BB_COLS)) throw new Error(`нет колонки ${col}`);
+  const o = BB[bb];
+  return [o.x + 14 + BB_COLS[col] * P, o.y + 26 + (row - 1) * P];
+}
+
+function evmXY(h, pin) {
+  const idx = Math.floor((pin - 1) / 2);
+  const row = state.orient[h].pin1Top ? idx : HEADER_ROWS - 1 - idx;
+  const odd = pin % 2 === 1;
+  const outer = odd === state.orient[h].oddOuter;
+  const x = h === "P2" ? EVM.x + (outer ? 22 : 22 + P) : EVM.x + EVM.w - (outer ? 22 : 22 + P);
+  return [x, EVM.y + 74 + row * P];
+}
+
+function pt(e) {
+  switch (e.k) {
+    case "esp": {
+      const okHoles = espSide(e.pin) === "L" ? ["a", "b"] : ["i", "j"];
+      if (!okHoles.includes(e.hole)) throw new Error(`пин ${e.pin}: дырка ${e.hole} под платой`);
+      return bbXY(1, espRow(e.pin), e.hole);
+    }
+    case "rail": return bbXY(e.bb, e.row, e.rail);
+    case "bb": return bbXY(e.bb, e.row, e.col);
+    case "evm": return evmXY(e.h, e.pin);
+    default: throw new Error(`неизвестный конец ${e.k}`);
+  }
+}
+
+function desc(e) {
+  switch (e.k) {
+    case "esp": return `ESP пин ${e.pin} (${ESP_PINS[e.pin]}): макетка 1, ряд ${espRow(e.pin)} ${espSide(e.pin) === "L" ? "слева" : "справа"}, дырка ${e.hole}`;
+    case "rail": return `макетка ${e.bb}, ${e.rail[0] === "L" ? "левая" : "правая"} рейка ${e.rail[1] === "-" ? "«−»" : "«+»"} (любая дырка в этой половине)`;
+    case "bb": return `макетка 2, ряд ${e.row}, дырка ${e.col}`;
+    case "evm": return `EVM ${e.h}.${e.pin} (${evmName(e.h, e.pin)})`;
+    default: throw new Error(`неизвестный конец ${e.k}`);
+  }
+}
+
+function short(e) {
+  switch (e.k) {
+    case "esp": return `ряд ${espRow(e.pin)} ${espSide(e.pin) === "L" ? "Л" : "П"}·${e.hole}`;
+    case "rail": return `М${e.bb} рейка ${e.rail[1] === "-" ? "−" : "+"}`;
+    case "bb": return `М2 ряд ${e.row}·${e.col}`;
+    case "evm": return `${e.h}.${e.pin}`;
+    default: throw new Error(`неизвестный конец ${e.k}`);
+  }
+}
+
+// ---------- Состояние ----------
+
+const STORE = "filmoskop-wiring-v2";
+// Результаты проверки разъёмов EVM. null: ещё не проверен.
+// P2, прозвонка 2026-12-06: пин 1 у DC-гнезда, нечётные у края платы.
+// P1: рис. 13 DLPU049C (вид сверху, совпадает с фото), прозвонка 1/2/25/26, 2026-12-06: нечётные ближе к центру.
+const VERIFIED = { P2: { pin1Top: true, oddOuter: true }, P1: { pin1Top: true, oddOuter: false } };
+const orientOk = (h) => VERIFIED[h] !== null &&
+  state.orient[h].pin1Top === VERIFIED[h].pin1Top && state.orient[h].oddOuter === VERIFIED[h].oddOuter;
+const state = Object.assign(
+  { orient: { P2: { pin1Top: true, oddOuter: true }, P1: { pin1Top: true, oddOuter: false } }, stage: "1", off: [], done: {}, doneMode: "dim" },
+  JSON.parse(localStorage.getItem(STORE) || "{}"),
+);
+const save = () => localStorage.setItem(STORE, JSON.stringify(state));
+let hover = null;
+let pinned = null;
+
+// ---------- SVG ----------
+
+const NS = "http://www.w3.org/2000/svg";
+const svg = document.getElementById("svg");
+function el(tag, attrs, parent, text) {
+  const n = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs || {})) n.setAttribute(k, v);
+  if (text !== undefined) n.textContent = text;
+  (parent || svg).appendChild(n);
+  return n;
+}
+
+function drawBreadboard(bb, title) {
+  const o = BB[bb];
+  const g = el("g", {});
+  el("rect", { x: o.x, y: o.y, width: BB_W, height: BB_ROWS * P + 40, rx: 8, fill: "#fbfaf6", stroke: "#cfcabd" }, g);
+  el("text", { x: o.x + BB_W / 2, y: o.y - 8, "text-anchor": "middle", "font-size": 12, fill: "#6d6a62" }, g, title);
+  for (const [rail, color] of [["L-", "#1e88e5"], ["L+", "#e53935"], ["R+", "#e53935"], ["R-", "#1e88e5"]]) {
+    const [x] = bbXY(bb, 1, rail);
+    const off = rail.endsWith("-") ? (rail[0] === "L" ? -6 : 6) : (rail[0] === "L" ? 6 : -6);
+    el("line", { x1: x + off, y1: o.y + 14, x2: x + off, y2: o.y + BB_ROWS * P + 30, stroke: color, "stroke-width": 1.2, opacity: .7 }, g);
+    el("text", { x, y: o.y + 13, "text-anchor": "middle", "font-size": 9, fill: color }, g, rail[1] === "-" ? "−" : "+");
+  }
+  for (const c of ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j"]) {
+    const [x] = bbXY(bb, 1, c);
+    el("text", { x, y: o.y + 13, "text-anchor": "middle", "font-size": 9, fill: "#9a968b" }, g, c);
+  }
+  const [gx1] = bbXY(bb, 1, "e");
+  const [gx2] = bbXY(bb, 1, "f");
+  el("rect", { x: gx1 + 9, y: o.y + 16, width: gx2 - gx1 - 18, height: BB_ROWS * P + 14, fill: "#eeebe2" }, g);
+  for (let r = 1; r <= BB_ROWS; r++) {
+    const [, y] = bbXY(bb, r, "a");
+    el("text", { x: o.x + 2 + (BB_COLS.a - 0.95) * P + 14, y: y + 3, "text-anchor": "end", "font-size": 8, fill: r % 5 === 0 ? "#555" : "#aaa" }, g, r);
+    for (const c of Object.keys(BB_COLS)) {
+      const [x] = bbXY(bb, r, c);
+      el("rect", { x: x - 2, y: y - 2, width: 4, height: 4, rx: 1, fill: "#c9c4b6" }, g);
+    }
+  }
+}
+
+// Короткая подпись, чтобы левая и правая колонки не наезжали. Полное имя в подсказке.
+const shortPin = (name) => name.replace("GPIO", "IO").replace(" 5V", "").replace("3V3_EN", "3V3EN").replace("ESP_EN", "EN");
+
+function drawEsp() {
+  const g = el("g", {});
+  const [xl, y1] = bbXY(1, 1, "c");
+  const [xr] = bbXY(1, 1, "h");
+  const top = y1 - 26;
+  const bottom = bbXY(1, 20, "c")[1] + 7 * P;
+  el("rect", { x: xl - 11, y: top, width: xr - xl + 22, height: bottom - top, rx: 6, fill: "#17211c", stroke: "#000" }, g);
+  el("rect", { x: (xl + xr) / 2 - 16, y: top - 6, width: 32, height: 14, rx: 4, fill: "#aab0b5" }, g);
+  el("text", { x: (xl + xr) / 2, y: top + 20, "text-anchor": "middle", "font-size": 8, fill: "#9fb3a8" }, g, "USB-C");
+  el("rect", { x: xl + 4, y: bottom - 6 * P, width: xr - xl - 8, height: 6 * P + 8, rx: 3, fill: "#b7b9bb" }, g);
+  el("text", { x: (xl + xr) / 2, y: bottom - 2.6 * P, "text-anchor": "middle", "font-size": 10, fill: "#444" }, g, "RJ45");
+  for (let pin = 1; pin <= 40; pin++) {
+    const side = espSide(pin);
+    const [x, y] = bbXY(1, espRow(pin), side === "L" ? "c" : "h");
+    const name = ESP_PINS[pin];
+    const isGnd = name === "GND";
+    const bad = pin in FORBIDDEN;
+    const pg = el("g", { class: "pin", "data-tip": `ESP пин ${pin}: ${name}${bad ? ` — НЕ ТРОГАТЬ (${FORBIDDEN[pin]})` : ""}` }, g);
+    el("circle", { cx: x, cy: y, r: 4, fill: isGnd ? "#555" : "#d4af37", stroke: bad ? "#ff3b30" : "#000", "stroke-width": bad ? 2 : 0.6 }, pg);
+    el("text", {
+      x: side === "L" ? x + 7 : x - 7, y: y + 3, "text-anchor": side === "L" ? "start" : "end",
+      "font-size": 7, fill: bad ? "#ff6b61" : isGnd ? "#9aa" : "#e9efe9", "font-weight": bad ? 700 : 400,
+    }, pg, shortPin(name));
+  }
+}
+
+function drawEvm() {
+  const g = el("g", {});
+  el("rect", { x: EVM.x, y: EVM.y, width: EVM.w, height: EVM.h, rx: 14, fill: "#8f1f1f", stroke: "#4a0d0d" }, g);
+  el("text", { x: EVM.x + EVM.w / 2, y: EVM.y - 8, "text-anchor": "middle", "font-size": 12, fill: "#6d6a62" }, g, "DLPDLCR2000EVM, вид сверху (как на фото)");
+  el("rect", { x: EVM.x + 70, y: EVM.y + 8, width: 40, height: 44, rx: 4, fill: "#222" }, g);
+  el("text", { x: EVM.x + 90, y: EVM.y + 34, "text-anchor": "middle", "font-size": 9, fill: "#eee" }, g, "DC 5 В");
+  el("rect", { x: EVM.x + 50, y: EVM.y + EVM.h - 90, width: EVM.w - 100, height: 80, rx: 10, fill: "#b9b6ae" }, g);
+  el("text", { x: EVM.x + EVM.w / 2, y: EVM.y + EVM.h - 45, "text-anchor": "middle", "font-size": 12, fill: "#444" }, g, "оптика");
+  const p1Ok = orientOk("P1");
+  el("text", { x: EVM.x + EVM.w / 2 + 50, y: EVM.y + 28, "text-anchor": "middle", "font-size": 10, "font-weight": 700, fill: orientOk("P2") ? "#c8f7c5" : "#ffd54f" }, g,
+    orientOk("P2") ? "P2: проверен" : "P2: не как при проверке");
+  el("text", { x: EVM.x + EVM.w / 2 + 50, y: EVM.y + 42, "text-anchor": "middle", "font-size": 10, "font-weight": 700, fill: p1Ok ? "#c8f7c5" : "#ffd54f" }, g,
+    p1Ok ? "P1: проверен" : "P1: не проверен, провода пунктиром");
+  for (const h of ["P2", "P1"]) {
+    const [xa] = evmXY(h, 1);
+    const [xb] = evmXY(h, 2);
+    const x0 = Math.min(xa, xb) - 8;
+    el("rect", { x: x0, y: EVM.y + 74 - 8, width: P + 16, height: HEADER_ROWS * P + 2, rx: 2, fill: "#151515" }, g);
+    el("text", { x: x0 + (P + 16) / 2, y: EVM.y + 60, "text-anchor": "middle", "font-size": 12, fill: "#fff", "font-weight": 700 }, g, h);
+    for (let pin = 1; pin <= 46; pin++) {
+      const [x, y] = evmXY(h, pin);
+      const pg = el("g", { class: "pin", "data-tip": `EVM ${h}.${pin}: ${evmName(h, pin)}${pin === 1 ? " (жёлтый квадрат)" : ""}` }, g);
+      el("rect", { x: x - 3, y: y - 3, width: 6, height: 6, fill: pin === 1 ? "#ffd54f" : "#3a3a3a" }, pg);
+    }
+  }
+  // Подписи пинов: одна строка на ряд разъёма, "нечётный · чётный".
+  for (const h of ["P2", "P1"]) {
+    for (let r = 0; r < HEADER_ROWS; r++) {
+      const odd = r * 2 + 1;
+      const even = odd + 1;
+      const [xo, y] = evmXY(h, odd);
+      const [xe] = evmXY(h, even);
+      const inner = h === "P2" ? Math.max(xo, xe) + 8 : Math.min(xo, xe) - 8;
+      const lab = (n) => (EVM_PINS[h][n] ? `${n} ${EVM_PINS[h][n]}` : `${n}`);
+      el("text", {
+        x: inner, y: y + 3, "text-anchor": h === "P2" ? "start" : "end", "font-size": 7.2,
+        fill: EVM_PINS[h][odd] || EVM_PINS[h][even] ? "#ffe9e9" : "#c98b8b",
+      }, g, `${lab(odd)} · ${lab(even)}`);
+    }
+  }
+}
+
+function visible(w) {
+  if (state.stage === "1" && w.stage !== 1) return false;
+  if (state.off.includes(w.group)) return false;
+  if (state.doneMode === "hide" && state.done[w.id]) return false;
+  return true;
+}
+
+function wirePath(a, b) {
+  const [x1, y1] = a;
+  const [x2, y2] = b;
+  const dx = Math.max(30, Math.abs(x2 - x1) * 0.45);
+  const sag = 10 + Math.abs(x2 - x1) * 0.04;
+  return `M${x1},${y1} C${x1 + dx},${y1 + sag} ${x2 - dx},${y2 + sag} ${x2},${y2}`;
+}
+
+function drawWires() {
+  const layer = el("g", { id: "wires" });
+  for (const w of WIRES.filter(visible)) {
+    const a = pt(w.from);
+    const b = pt(w.to);
+    const g = el("g", { class: "wire", "data-id": w.id }, layer);
+    const d = wirePath(a, b);
+    el("path", { d, fill: "none", stroke: "#000", "stroke-opacity": .45, "stroke-width": 5.2, "stroke-linecap": "round" }, g);
+    // Провод на непроверенный разъём рисуется пунктиром.
+    const unsure = [w.from, w.to].some((e) => e.k === "evm" && !orientOk(e.h));
+    el("path", { d, fill: "none", stroke: COLORS[w.color], "stroke-width": 3.2, "stroke-linecap": "round", ...(unsure ? { "stroke-dasharray": "7 5" } : {}) }, g);
+    el("path", { d, fill: "none", stroke: "transparent", "stroke-width": 12 }, g);
+    for (const [x, y] of [a, b]) el("circle", { cx: x, cy: y, r: 3.6, fill: COLORS[w.color], stroke: "#000", "stroke-width": 1 }, g);
+    g.addEventListener("mouseenter", () => setHover(w.id));
+    g.addEventListener("mouseleave", () => setHover(null));
+    g.addEventListener("click", (ev) => { ev.stopPropagation(); setPinned(pinned === w.id ? null : w.id); });
+  }
+}
+
+function render() {
+  svg.textContent = "";
+  drawBreadboard(1, "макетка 1: ESP32-P4-ETH");
+  drawBreadboard(2, state.stage === "1" ? "макетка 2: этап 2, пока не нужна" : "макетка 2: модули ввода");
+  if (state.stage === "1") svg.lastChild.setAttribute("opacity", 0.35);
+  drawEsp();
+  drawEvm();
+  drawWires();
+  applyHighlight();
+}
+
+function applyHighlight() {
+  const focus = pinned || hover;
+  for (const g of svg.querySelectorAll("g.wire")) {
+    const id = g.getAttribute("data-id");
+    const done = !!state.done[id];
+    let op = done && state.doneMode === "dim" ? 0.22 : 1;
+    if (focus) op = id === focus ? 1 : 0.1;
+    g.setAttribute("opacity", op);
+    if (id === focus) g.parentNode.appendChild(g);
+  }
+  for (const tr of document.querySelectorAll("tr.w")) tr.classList.toggle("hl", tr.dataset.id === focus);
+}
+
+function setHover(id) { hover = id; applyHighlight(); }
+function setPinned(id) {
+  pinned = id;
+  applyHighlight();
+  if (id) document.querySelector(`tr.w[data-id="${id}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+}
+
+// ---------- Панель ----------
+
+function buildList() {
+  const t = document.getElementById("list");
+  t.textContent = "";
+  let step = null;
+  for (const w of [...WIRES].sort((x, y) => x.step - y.step)) {
+    if (state.stage === "1" && w.stage !== 1) continue;
+    if (w.step !== step) {
+      step = w.step;
+      const tr = t.insertRow();
+      tr.className = "step";
+      const td = tr.insertCell();
+      td.colSpan = 4;
+      td.textContent = STEPS[step];
+    }
+    const tr = t.insertRow();
+    tr.className = "w";
+    tr.dataset.id = w.id;
+    tr.classList.toggle("done", !!state.done[w.id]);
+    // Подключённые провода остаются в списке, чтобы снять галочку.
+    tr.classList.toggle("hidden", state.off.includes(w.group));
+    const c0 = tr.insertCell();
+    const cb = document.createElement("input");
+    cb.type = "checkbox";
+    cb.checked = !!state.done[w.id];
+    cb.title = "подключил";
+    cb.addEventListener("click", (ev) => ev.stopPropagation());
+    cb.addEventListener("change", () => {
+      if (cb.checked) state.done[w.id] = true; else delete state.done[w.id];
+      save(); buildList(); render();
+    });
+    c0.appendChild(cb);
+    const c1 = tr.insertCell();
+    c1.innerHTML = `<span class="sw" style="background:${COLORS[w.color]}" title="${COLOR_RU[w.color]}"></span>`;
+    const c2 = tr.insertCell();
+    c2.textContent = w.label;
+    const c3 = tr.insertCell();
+    c3.className = "mono";
+    c3.textContent = `${short(w.from)} → ${short(w.to)}`;
+    tr.addEventListener("mouseenter", () => setHover(w.id));
+    tr.addEventListener("mouseleave", () => setHover(null));
+    tr.addEventListener("click", () => setPinned(pinned === w.id ? null : w.id));
+  }
+}
+
+function buildLegend() {
+  const box = document.getElementById("legend");
+  box.textContent = "";
+  const used = {};
+  for (const w of WIRES) if (state.stage === "all" || w.stage === 1) used[w.color] = (used[w.color] || 0) + 1;
+  let over = [];
+  for (const c of Object.keys(COLORS)) {
+    const n = used[c] || 0;
+    if (n > WIRES_PER_COLOR) over.push(COLOR_RU[c]);
+    const d = document.createElement("div");
+    d.innerHTML = `<span class="sw" style="background:${COLORS[c]}"></span> ${COLOR_RU[c]} <span class="${n > WIRES_PER_COLOR ? "over" : ""}">${n}</span>`;
+    box.appendChild(d);
+  }
+  const total = Object.values(used).reduce((s, n) => s + n, 0);
+  document.getElementById("legend-note").textContent =
+    `Всего ${total} из ${Object.keys(COLORS).length * WIRES_PER_COLOR}.` +
+    (over.length ? ` Не хватает: ${over.join(", ")}.` : "");
+}
+
+function buildControls() {
+  const seg = (id, get, set) => {
+    const box = document.getElementById(id);
+    for (const b of box.querySelectorAll("button")) {
+      b.classList.toggle("on", b.dataset.v === get());
+      b.onclick = () => { set(b.dataset.v); save(); refresh(); };
+    }
+  };
+  seg("stage", () => state.stage, (v) => { state.stage = v; });
+  seg("donemode", () => state.doneMode, (v) => { state.doneMode = v; });
+  for (const h of ["P2", "P1"]) {
+    seg(`${h}-pin1`, () => (state.orient[h].pin1Top ? "top" : "bottom"), (v) => { state.orient[h].pin1Top = v === "top"; });
+    seg(`${h}-odd`, () => (state.orient[h].oddOuter ? "outer" : "inner"), (v) => { state.orient[h].oddOuter = v === "outer"; });
+    const b = document.getElementById(`badge-${h}`);
+    b.textContent = VERIFIED[h] === null ? "не проверен" : orientOk(h) ? "проверен" : "не как при проверке";
+    b.classList.toggle("ok", orientOk(h));
+  }
+  const chips = document.getElementById("groups");
+  chips.textContent = "";
+  for (const [k, name] of Object.entries(GROUPS)) {
+    if (k === "in" && state.stage === "1") continue;
+    const b = document.createElement("button");
+    b.className = "chip" + (state.off.includes(k) ? " off" : "");
+    b.textContent = name;
+    b.onclick = () => {
+      state.off = state.off.includes(k) ? state.off.filter((x) => x !== k) : [...state.off, k];
+      save(); refresh();
+    };
+    chips.appendChild(b);
+  }
+  document.getElementById("reset").onclick = () => { state.done = {}; save(); refresh(); };
+}
+
+function refresh() { buildControls(); buildList(); buildLegend(); render(); }
+
+// ---------- Подсказка ----------
+
+const tip = document.getElementById("tip");
+svg.addEventListener("mousemove", (ev) => {
+  const wireG = ev.target.closest("g.wire");
+  const pinG = ev.target.closest("[data-tip]");
+  let html = "";
+  if (wireG) {
+    const w = WIRES.find((x) => x.id === wireG.dataset.id);
+    html = `<b>${w.label}</b> · ${COLOR_RU[w.color]}<br>${desc(w.from)}<br>→ ${desc(w.to)}${w.note ? `<br><i>${w.note}</i>` : ""}`;
+  } else if (pinG) {
+    html = pinG.getAttribute("data-tip");
+  }
+  if (!html) { tip.style.display = "none"; return; }
+  tip.innerHTML = html;
+  tip.style.display = "block";
+  tip.style.left = Math.min(ev.clientX + 14, innerWidth - 380) + "px";
+  tip.style.top = ev.clientY + 14 + "px";
+});
+svg.addEventListener("mouseleave", () => { tip.style.display = "none"; });
+svg.addEventListener("click", () => setPinned(null));
+
+// ---------- Проверки данных ----------
+
+(function selfCheck() {
+  const seen = new Map();
+  for (const w of WIRES) {
+    for (const e of [w.from, w.to]) {
+      if (e.k === "rail") continue;
+      const key = e.k === "esp" ? `esp:${e.pin}:${e.hole}` : e.k === "evm" ? `evm:${e.h}:${e.pin}` : `bb:${e.row}:${e.col}`;
+      if (seen.has(key)) throw new Error(`два провода в одной дырке: ${key} (${seen.get(key)}, ${w.id})`);
+      seen.set(key, w.id);
+      if (e.k === "esp" && e.pin in FORBIDDEN) throw new Error(`провод на запретный пин ${e.pin}`);
+      if (e.k === "evm" && !EVM_PINS[e.h][e.pin]) throw new Error(`провод на N/A пин ${e.h}.${e.pin}`);
+    }
+    if (!COLORS[w.color]) throw new Error(`нет цвета ${w.color}`);
+  }
+  const all = {};
+  for (const w of WIRES) all[w.color] = (all[w.color] || 0) + 1;
+  for (const [c, n] of Object.entries(all)) if (n > WIRES_PER_COLOR) throw new Error(`${c}: ${n} проводов, в ленте ${WIRES_PER_COLOR}`);
+})();
+
+refresh();
+</script>
+</body>
+</html>
