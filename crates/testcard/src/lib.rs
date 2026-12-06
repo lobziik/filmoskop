@@ -149,8 +149,155 @@ pub fn bit_bars(frame: &mut [u8], width: usize) -> Result<(), FrameError> {
     Ok(())
 }
 
+/// Largest supported frame side, in pixels. It keeps all card arithmetic far from overflow.
+pub const MAX_SIDE: usize = 4096;
+
+/// Draws a test card for geometry, sync and color depth checks. Layout, front to back:
+/// - 1-pixel white border on the first and last row and column: a missing or doubled edge shows an
+///   auto framing offset;
+/// - corner squares: red top left, green top right, blue bottom left, white bottom right: show a
+///   mirror or a flip;
+/// - white ring in the center: an oval shows a wrong scale;
+/// - horizontal ramps of red, green, blue and gray in the lower part: a step or a gap shows a
+///   missing bit;
+/// - gray grid every [`GRID_STEP`] pixels on a dark background: shows jitter.
+///
+/// # Errors
+/// [`FrameError::TooNarrow`] if `width` is 0 or more than [`MAX_SIDE`], or the height is more than
+/// [`MAX_SIDE`]. [`FrameError::NotWholeRows`] if the length is not a multiple of the row length.
+pub fn test_card(frame: &mut [u8], width: usize) -> Result<(), FrameError> {
+    let len = frame.len();
+    if width == 0 || width > MAX_SIDE {
+        return Err(FrameError::TooNarrow { width });
+    }
+    let row_len = width
+        .checked_mul(BYTES_PER_PIXEL)
+        .ok_or(FrameError::NotWholeRows { len, width })?;
+    if len.checked_rem(row_len) != Some(0) {
+        return Err(FrameError::NotWholeRows { len, width });
+    }
+    let height = len
+        .checked_div(row_len)
+        .ok_or(FrameError::NotWholeRows { len, width })?;
+    if height == 0 || height > MAX_SIDE {
+        return Err(FrameError::NotWholeRows { len, width });
+    }
+    let card = Card::new(width, height);
+    for (y, row) in frame.chunks_exact_mut(row_len).enumerate() {
+        // `row_len` is a multiple of the pixel size, so no bytes are left over.
+        for (x, pixel) in row
+            .as_chunks_mut::<BYTES_PER_PIXEL>()
+            .0
+            .iter_mut()
+            .enumerate()
+        {
+            *pixel = card.pixel(x, y).bytes();
+        }
+    }
+    Ok(())
+}
+
+/// Grid line spacing of [`test_card`], in pixels.
+pub const GRID_STEP: usize = 40;
+
+const BACKGROUND: Rgb = Rgb::new(0x18, 0x18, 0x18);
+const GRID: Rgb = Rgb::new(0x50, 0x50, 0x50);
+
+/// Geometry of [`test_card`]. All sizes are at most [`MAX_SIDE`], so the saturating operations
+/// below never saturate.
+struct Card {
+    width: usize,
+    height: usize,
+    corner: usize,
+    center_x: usize,
+    center_y: usize,
+    ring_inner_sq: usize,
+    ring_outer_sq: usize,
+    ramps_top: usize,
+    ramp_height: usize,
+}
+
+impl Card {
+    fn new(width: usize, height: usize) -> Self {
+        let short = width.min(height);
+        let radius = short.saturating_mul(2) / 5;
+        let ring = (short / 120).max(2);
+        let ramp_height = (height / 18).max(1);
+        Self {
+            width,
+            height,
+            corner: (short / 12).max(1),
+            center_x: width / 2,
+            center_y: height / 2,
+            ring_inner_sq: radius.saturating_sub(ring).saturating_pow(2),
+            ring_outer_sq: radius.saturating_pow(2),
+            ramps_top: height
+                .saturating_sub(ramp_height.saturating_mul(5))
+                .saturating_sub(1),
+            ramp_height,
+        }
+    }
+
+    fn pixel(&self, x: usize, y: usize) -> Rgb {
+        let last_x = self.width.saturating_sub(1);
+        let last_y = self.height.saturating_sub(1);
+        if x == 0 || y == 0 || x == last_x || y == last_y {
+            return Rgb::WHITE;
+        }
+        let left = x <= self.corner;
+        let right = x >= last_x.saturating_sub(self.corner);
+        let top = y <= self.corner;
+        let bottom = y >= last_y.saturating_sub(self.corner);
+        match (left, right, top, bottom) {
+            (true, _, true, _) => return Rgb::RED,
+            (_, true, true, _) => return Rgb::GREEN,
+            (true, _, _, true) => return Rgb::BLUE,
+            (_, true, _, true) => return Rgb::WHITE,
+            _ => {}
+        }
+        let dist_sq = x
+            .abs_diff(self.center_x)
+            .saturating_pow(2)
+            .saturating_add(y.abs_diff(self.center_y).saturating_pow(2));
+        if (self.ring_inner_sq..=self.ring_outer_sq).contains(&dist_sq) {
+            return Rgb::WHITE;
+        }
+        if let Some(color) = self.ramp(x, y) {
+            return color;
+        }
+        if x.is_multiple_of(GRID_STEP) || y.is_multiple_of(GRID_STEP) {
+            return GRID;
+        }
+        BACKGROUND
+    }
+
+    /// Ramps: four bands of `ramp_height` rows from `ramps_top`, black at the left, full at the
+    /// right.
+    fn ramp(&self, x: usize, y: usize) -> Option<Rgb> {
+        let band = y
+            .checked_sub(self.ramps_top)?
+            .checked_div(self.ramp_height)?;
+        // 0..=255 across the width: x ≤ last_x, so the quotient is at most 255.
+        let last_x = self.width.saturating_sub(1).max(1);
+        let [level, ..] = x
+            .saturating_mul(255)
+            .checked_div(last_x)?
+            .min(255)
+            .to_le_bytes();
+        match band {
+            0 => Some(Rgb::new(level, 0, 0)),
+            1 => Some(Rgb::new(0, level, 0)),
+            2 => Some(Rgb::new(0, 0, level)),
+            3 => Some(Rgb::new(level, level, level)),
+            _ => None,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    extern crate alloc;
+
     use super::*;
 
     fn pixel(frame: &[u8], width: usize, x: usize, y: usize) -> [u8; 3] {
@@ -209,6 +356,68 @@ mod tests {
             let bits = bar.r.count_ones() + bar.g.count_ones() + bar.b.count_ones();
             assert_eq!(bits, 1, "{bar:?}");
         }
+    }
+
+    #[test]
+    fn test_card_landmarks() {
+        let (w, h) = (640, 360);
+        let mut frame = alloc::vec![0u8; w * h * BYTES_PER_PIXEL];
+        test_card(&mut frame, w).unwrap();
+        let white = Rgb::WHITE.bytes();
+        // Border on all four edges.
+        for (x, y) in [
+            (0, 0),
+            (w - 1, 0),
+            (0, h - 1),
+            (w - 1, h - 1),
+            (w / 2, 0),
+            (0, h / 2),
+        ] {
+            assert_eq!(pixel(&frame, w, x, y), white, "border at {x},{y}");
+        }
+        // Corner squares inside the border.
+        assert_eq!(pixel(&frame, w, 5, 5), Rgb::RED.bytes());
+        assert_eq!(pixel(&frame, w, w - 6, 5), Rgb::GREEN.bytes());
+        assert_eq!(pixel(&frame, w, 5, h - 6), Rgb::BLUE.bytes());
+        assert_eq!(pixel(&frame, w, w - 6, h - 6), white);
+        // Ring: radius 2/5 of the height, on both axes, so it is a circle.
+        let r = h * 2 / 5;
+        assert_eq!(pixel(&frame, w, w / 2 + r, h / 2), white);
+        assert_eq!(pixel(&frame, w, w / 2, h / 2 - r), white);
+        assert_ne!(pixel(&frame, w, w / 2, h / 2), white);
+    }
+
+    #[test]
+    fn test_card_ramps_cover_full_range() {
+        let (w, h) = (640, 360);
+        let mut frame = alloc::vec![0u8; w * h * BYTES_PER_PIXEL];
+        test_card(&mut frame, w).unwrap();
+        let card = Card::new(w, h);
+        let red_row = card.ramps_top + card.ramp_height / 2;
+        assert_eq!(pixel(&frame, w, 1, red_row), [0, 0, 0]);
+        assert_eq!(pixel(&frame, w, w - 2, red_row)[2], 254);
+        let gray_row = card.ramps_top + 3 * card.ramp_height + card.ramp_height / 2;
+        let mid = pixel(&frame, w, w / 2, gray_row);
+        assert_eq!(mid[0], mid[1]);
+        assert_eq!(mid[1], mid[2]);
+        assert!((120..=135).contains(&mid[0]), "{mid:?}");
+    }
+
+    #[test]
+    fn test_card_rejects_bad_geometry() {
+        let mut frame = [0u8; 3];
+        assert_eq!(
+            test_card(&mut frame, 0),
+            Err(FrameError::TooNarrow { width: 0 })
+        );
+        let mut frame = [0u8; 10 * BYTES_PER_PIXEL + 3];
+        assert_eq!(
+            test_card(&mut frame, 10),
+            Err(FrameError::NotWholeRows {
+                len: 10 * BYTES_PER_PIXEL + 3,
+                width: 10
+            })
+        );
     }
 
     #[test]

@@ -1,8 +1,7 @@
 //! Filmoskop firmware.
 //!
 //! Bring-up step: check the I2C devices, wait for the DLPC2607, start the parallel RGB output,
-//! switch the DLPC to it and show test frames in a loop: solid fills, then one-bit bars for the pin
-//! map.
+//! switch the DLPC to it and show test frames in a loop: a test card, solid fills, one-bit bars.
 
 #[expect(
     unsafe_code,
@@ -38,23 +37,23 @@ const DLPC_POLL_INTERVAL_MS: u32 = 100;
 /// Wait after a source change before unfreeze: at least one frame (DLPU013 §5.2).
 const SOURCE_SETTLE_MS: u32 = 50;
 
-/// Time to show each test frame.
-const FRAME_TIME_MS: u32 = 4000;
-
 /// Test frames, in display order.
 #[derive(Debug, Clone, Copy)]
 enum TestFrame {
     Fill(Rgb),
     BitBars,
+    Card,
 }
 
-const FRAMES: [TestFrame; 6] = [
-    TestFrame::Fill(Rgb::RED),
-    TestFrame::Fill(Rgb::GREEN),
-    TestFrame::Fill(Rgb::BLUE),
-    TestFrame::Fill(Rgb::WHITE),
-    TestFrame::Fill(Rgb::BLACK),
-    TestFrame::BitBars,
+/// Test frames in display order, with the time to show each, in milliseconds.
+const FRAMES: [(TestFrame, u32); 7] = [
+    (TestFrame::Card, 10_000),
+    (TestFrame::Fill(Rgb::RED), 4000),
+    (TestFrame::Fill(Rgb::GREEN), 4000),
+    (TestFrame::Fill(Rgb::BLUE), 4000),
+    (TestFrame::Fill(Rgb::WHITE), 4000),
+    (TestFrame::Fill(Rgb::BLACK), 4000),
+    (TestFrame::BitBars, 4000),
 ];
 
 /// Failures during boot.
@@ -162,10 +161,10 @@ fn main() -> Result<(), BootError> {
     log::info!("DLPC source: parallel RGB");
 
     loop {
-        for frame in FRAMES {
+        for (frame, time_ms) in FRAMES {
             show(&mut panel, frame)?;
             log::info!("Frame {frame:?}");
-            FreeRtos::delay_ms(FRAME_TIME_MS);
+            FreeRtos::delay_ms(time_ms);
         }
     }
 }
@@ -208,6 +207,7 @@ fn show(panel: &mut ffi::RgbPanel, frame: TestFrame) -> Result<(), BootError> {
     match frame {
         TestFrame::Fill(color) => testcard::fill(buf, color),
         TestFrame::BitBars => testcard::bit_bars(buf, video::H_RES.into()),
+        TestFrame::Card => testcard::test_card(buf, video::H_RES.into()),
     }
     .map_err(BootError::Frame)?;
     panel.flush()?;
