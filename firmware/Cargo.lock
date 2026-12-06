@@ -356,6 +356,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "dlpc2607"
+version = "0.1.0"
+dependencies = [
+ "embedded-hal 1.0.0",
+]
+
+[[package]]
 name = "either"
 version = "1.19.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -613,6 +620,7 @@ dependencies = [
 name = "filmoskop-firmware"
 version = "0.1.0"
 dependencies = [
+ "dlpc2607",
  "embuild",
  "esp-idf-svc",
  "log",
