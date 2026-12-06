@@ -11,6 +11,8 @@ mod ffi;
 mod video;
 
 use core::fmt;
+use core::time::Duration;
+use std::time::Instant;
 
 use dlpc2607::{
     AutoFraming, Count12, Dlpc2607, Freeze, InputSource, ParallelPolarity, PixelFormat, Register,
@@ -43,11 +45,14 @@ enum TestFrame {
     Fill(Rgb),
     BitBars,
     Card,
+    /// The test card scrolls left with wrap, as fast as the CPU can draw. Logs the frame rate.
+    Scroll,
 }
 
 /// Test frames in display order, with the time to show each, in milliseconds.
-const FRAMES: [(TestFrame, u32); 7] = [
-    (TestFrame::Card, 10_000),
+const FRAMES: [(TestFrame, u32); 8] = [
+    (TestFrame::Card, 5000),
+    (TestFrame::Scroll, 20_000),
     (TestFrame::Fill(Rgb::RED), 4000),
     (TestFrame::Fill(Rgb::GREEN), 4000),
     (TestFrame::Fill(Rgb::BLUE), 4000),
@@ -160,11 +165,19 @@ fn main() -> Result<(), BootError> {
     switch_to_parallel(&mut dlpc)?;
     log::info!("DLPC source: parallel RGB");
 
+    // The scroll source. Drawn once here, not in the frame loop.
+    let mut card = vec![0u8; panel.frame_mut().len()];
+    testcard::test_card(&mut card, video::H_RES.into()).map_err(BootError::Frame)?;
+
     loop {
         for (frame, time_ms) in FRAMES {
-            show(&mut panel, frame)?;
             log::info!("Frame {frame:?}");
-            FreeRtos::delay_ms(time_ms);
+            if let TestFrame::Scroll = frame {
+                scroll(&mut panel, &card, Duration::from_millis(time_ms.into()))?;
+            } else {
+                show(&mut panel, frame)?;
+                FreeRtos::delay_ms(time_ms);
+            }
         }
     }
 }
@@ -201,6 +214,46 @@ fn switch_to_parallel(dlpc: &mut Dlpc2607<I2cDriver<'_>>) -> Result<(), BootErro
     write_checked(dlpc, Register::Freeze, Freeze::Off.value())
 }
 
+/// Pixels to move the card on each frame of [`TestFrame::Scroll`].
+const SCROLL_STEP_PX: usize = 4;
+
+/// Scrolls `card` across the screen for `duration`. Logs, once a second, the frame rate and the
+/// average time to copy a frame and to flush it. There is no wait for VSYNC: the rate is the CPU
+/// and PSRAM limit, and the image can tear.
+fn scroll(panel: &mut ffi::RgbPanel, card: &[u8], duration: Duration) -> Result<(), BootError> {
+    let width = usize::from(video::H_RES);
+    let start = Instant::now();
+    let mut window = Instant::now();
+    let mut offset = 0;
+    let (mut frames, mut copy, mut flush) = (0u32, Duration::ZERO, Duration::ZERO);
+    while start.elapsed() < duration {
+        let t0 = Instant::now();
+        testcard::scroll_copy(card, panel.frame_mut(), width, offset).map_err(BootError::Frame)?;
+        let t1 = Instant::now();
+        panel.flush()?;
+        copy += t1 - t0;
+        flush += t1.elapsed();
+        frames += 1;
+        offset = (offset + SCROLL_STEP_PX) % width;
+        // Give the idle task one tick, else the task watchdog fires every 5 s.
+        // TODO: wait for VSYNC instead; it also stops the tearing.
+        FreeRtos::delay_ms(1);
+
+        let elapsed = window.elapsed();
+        if elapsed >= Duration::from_secs(1) {
+            log::info!(
+                "scroll: {:.1} fps, copy {:.1} ms, flush {:.1} ms per frame",
+                f64::from(frames) / elapsed.as_secs_f64(),
+                copy.as_secs_f64() * 1000.0 / f64::from(frames),
+                flush.as_secs_f64() * 1000.0 / f64::from(frames),
+            );
+            window = Instant::now();
+            (frames, copy, flush) = (0, Duration::ZERO, Duration::ZERO);
+        }
+    }
+    Ok(())
+}
+
 /// Draws `frame` into the frame buffer and flushes it to PSRAM.
 fn show(panel: &mut ffi::RgbPanel, frame: TestFrame) -> Result<(), BootError> {
     let buf = panel.frame_mut();
@@ -208,6 +261,7 @@ fn show(panel: &mut ffi::RgbPanel, frame: TestFrame) -> Result<(), BootError> {
         TestFrame::Fill(color) => testcard::fill(buf, color),
         TestFrame::BitBars => testcard::bit_bars(buf, video::H_RES.into()),
         TestFrame::Card => testcard::test_card(buf, video::H_RES.into()),
+        TestFrame::Scroll => testcard::fill(buf, Rgb::BLACK),
     }
     .map_err(BootError::Frame)?;
     panel.flush()?;

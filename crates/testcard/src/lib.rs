@@ -197,6 +197,50 @@ pub fn test_card(frame: &mut [u8], width: usize) -> Result<(), FrameError> {
     Ok(())
 }
 
+/// Copies `src` to `dst` with each row turned left by `offset` pixels: `dst` column 0 is `src`
+/// column `offset`, and the left part of each row moves to the right end. Both buffers have rows of
+/// `width` pixels. This is a horizontal scroll with wrap.
+///
+/// # Errors
+/// [`FrameError::NotWholeRows`] if the buffers are of different lengths or the length is not a
+/// multiple of the row length. [`FrameError::TooNarrow`] if `width` is 0 or `offset` is not less
+/// than `width`.
+pub fn scroll_copy(
+    src: &[u8],
+    dst: &mut [u8],
+    width: usize,
+    offset: usize,
+) -> Result<(), FrameError> {
+    let len = dst.len();
+    if width == 0 || offset >= width {
+        return Err(FrameError::TooNarrow { width });
+    }
+    let row_len = width
+        .checked_mul(BYTES_PER_PIXEL)
+        .ok_or(FrameError::NotWholeRows { len, width })?;
+    if src.len() != len || len.checked_rem(row_len) != Some(0) {
+        return Err(FrameError::NotWholeRows { len, width });
+    }
+    // `offset < width`, so the split point is inside the row.
+    let split = offset
+        .checked_mul(BYTES_PER_PIXEL)
+        .ok_or(FrameError::NotWholeRows { len, width })?;
+    let tail_len = row_len
+        .checked_sub(split)
+        .ok_or(FrameError::NotWholeRows { len, width })?;
+    for (src_row, dst_row) in src.chunks_exact(row_len).zip(dst.chunks_exact_mut(row_len)) {
+        let (left, right) = src_row
+            .split_at_checked(split)
+            .ok_or(FrameError::NotWholeRows { len, width })?;
+        let (dst_head, dst_tail) = dst_row
+            .split_at_mut_checked(tail_len)
+            .ok_or(FrameError::NotWholeRows { len, width })?;
+        dst_head.copy_from_slice(right);
+        dst_tail.copy_from_slice(left);
+    }
+    Ok(())
+}
+
 /// Grid line spacing of [`test_card`], in pixels.
 pub const GRID_STEP: usize = 40;
 
@@ -417,6 +461,39 @@ mod tests {
                 len: 10 * BYTES_PER_PIXEL + 3,
                 width: 10
             })
+        );
+    }
+
+    #[test]
+    fn scroll_copy_turns_rows_left() {
+        // 4 px wide, 2 rows. Pixel value = its column + 10 × row, all three bytes.
+        let width = 4;
+        let src: alloc::vec::Vec<u8> = (0..2u8)
+            .flat_map(|y| (0..4u8).flat_map(move |x| [x + 10 * y; 3]))
+            .collect();
+        let mut dst = alloc::vec![0u8; src.len()];
+        scroll_copy(&src, &mut dst, width, 1).unwrap();
+        let first = |y: usize| -> alloc::vec::Vec<u8> {
+            (0..4).map(|x| pixel(&dst, width, x, y)[0]).collect()
+        };
+        assert_eq!(first(0), [1, 2, 3, 0]);
+        assert_eq!(first(1), [11, 12, 13, 10]);
+        scroll_copy(&src, &mut dst, width, 0).unwrap();
+        assert_eq!(dst, src);
+    }
+
+    #[test]
+    fn scroll_copy_rejects_bad_input() {
+        let src = [0u8; 12];
+        let mut dst = [0u8; 12];
+        assert_eq!(
+            scroll_copy(&src, &mut dst, 4, 4),
+            Err(FrameError::TooNarrow { width: 4 })
+        );
+        let mut short = [0u8; 9];
+        assert_eq!(
+            scroll_copy(&src, &mut short, 3, 0),
+            Err(FrameError::NotWholeRows { len: 9, width: 3 })
         );
     }
 
