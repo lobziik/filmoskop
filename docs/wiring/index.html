@@ -253,8 +253,7 @@ wire("tie-d23", 1, "gnd", 3, "grey", "Data23 (B0) → GND", rail1Minus(24), evm(
 wire("tie-hp", 1, "gnd", 3, "grey", "HOST_PRESENTZ → GND", rail1Minus(25), evm("P2", 43),
   "Обязательно. Иначе EVM сам даёт 1.8 В на VINTF и спорит с нашими 3.3 В. Только на землю, не на GPIO: подтяжка к SYSPWR.");
 wire("vintf", 1, "ctrl", 4, "red", "3V3 → VINTF", esp(36, "j"), evm("P2", 3), "Питание интерфейса EVM от 3.3 В платы.");
-wire("rail-3v3", 1, "ctrl", 4, "orange", "3V3 → рейка +", esp(36, "i"), rail1Plus(6), "3.3 В на правую рейку «+» макетки 1.");
-wire("proj-on", 1, "ctrl", 4, "white", "3V3 → PROJ_ON_EXT", rail1Plus(8), evm("P2", 15),
+wire("proj-on", 1, "ctrl", 4, "orange", "3V3 → PROJ_ON_EXT", esp(36, "i"), evm("P2", 15),
   "Обязательно при HOST_PRESENTZ на земле: хост включает EVM через PROJ_ON_EXT (DLPU049 §2.1). Без него проектор не стартует. Проверено 2026-12-06: 3.3 В хватает.");
 wire("scl", 1, "ctrl", 4, "yellow", "SCL → EXT_SCL", esp(16, "a"), evm("P2", 19), "Цвета как у STEMMA QT/Qwiic: SCL жёлтый.");
 wire("sda", 1, "ctrl", 4, "blue", "SDA → EXT_SDA", esp(17, "a"), evm("P2", 20), "SDA синий.");
@@ -283,7 +282,7 @@ wire("vsync", 1, "sync", 8, "white", "VSYNC GPIO46 → VSYNC", esp(24), evm("P1"
 // Этап 2: ввод. Остатки ленты, до шин на макетке 2.
 wire("in-gnd", 2, "in", 9, "black", "рейка − → рейка − М2", rail1Minus(28), rail2Minus(6), "Перенос земли на макетку 2 для модулей.");
 wire("in-3v3", 2, "in", 9, "red", "рейка + → рейка + М2", rail1Plus(28), rail2Plus(5),
-  "Перенос 3.3 В на макетку 2 для модулей.", true);
+  "Свободной дырки у пина 36 (3V3) нет: i занята PROJ_ON_EXT, j занята VINTF. Перед этапом 2 запитать рейку «+» макетки 1 от пина 36 и перевести PROJ_ON_EXT на рейку.", true);
 wire("in-sda", 2, "in", 9, "blue", "SDA → шина, ряд 3", esp(17, "b"), hole2(3, "a"), "PN532 и AS5600 SDA в ряд 3.", true);
 wire("in-scl", 2, "in", 9, "grey", "SCL → шина, ряд 4", esp(16, "b"), hole2(4, "a"), "PN532 и AS5600 SCL в ряд 4.");
 wire("in-ir", 2, "in", 9, "green", "GPIO47 → TSOP OUT", esp(22), hole2(10, "a"),
