@@ -129,13 +129,18 @@
     <div class="card">
       <h2>Порядок включения</h2>
       <ol>
-        <li>Все провода на месте, всё без питания. HOST_PRESENTZ (P2.43) на земле.</li>
-        <li>Плата ESP: USB-C. Прошивка пока не трогает видеолинии, они в высоком импедансе.</li>
-        <li>3.3 В приходит на VINTF (P2.3) вместе с платой ESP.</li>
-        <li>EVM: 5 В в DC-гнездо J2 (центр +, 2–3 А).</li>
-        <li>Выключать в обратном порядке: сначала 5 В EVM.</li>
+        <li>Все провода на месте, всё без питания.</li>
+        <li>USB-C в ESP и 5 В в J2 EVM (центр +, 2–3 А), одно сразу за другим. Работают оба порядка. Загорается D3, потом заставка.</li>
+        <li>Не оставлять включённым одно без другого: EVM без ESP ждёт, и павербанк без нагрузки отключится; ESP без EVM питает EVM через VINTF.</li>
+        <li><b>Выключать наоборот:</b> сначала USB ESP, потом 5 В EVM.</li>
       </ol>
-      <p class="note">Пока EVM без своих 5 В, не выставлять видеолинии в 1: EVM будет питаться через защитные диоды входов.</p>
+      <p class="note">Проверено 2026-12-06. Почему так:</p>
+      <ul class="note">
+        <li>ESP включена, EVM без 5 В: 3.3 В через VINTF уходят в шину 5 В EVM, на J2 2.7 В. Часть EVM питается через защитные диоды.</li>
+        <li>HOST_PRESENTZ на земле без PROJ_ON_EXT = 1: проектор не стартует. Хост включает EVM через PROJ_ON_EXT (DLPU049 §2.1).</li>
+        <li>5 В для EVM с пина 40 ESP от USB компьютера: тока не хватает. Нужен отдельный источник (DLPU049: 5 В 3 А, минимум 320 мА с хоста).</li>
+        <li>Пока EVM без своих 5 В, не выставлять видеолинии в 1: EVM будет питаться через защитные диоды входов.</li>
+      </ul>
     </div>
 
     <div class="card">
@@ -210,7 +215,7 @@ const STEPS = {
   1: "1. Земля ESP → правая рейка «−» макетки 1",
   2: "2. Земли ESP → P2 и P1",
   3: "3. Неиспользуемые входы → рейка «−»",
-  4: "4. VINTF и I2C",
+  4: "4. VINTF, PROJ_ON_EXT и I2C",
   5: "5. Данные: синий канал",
   6: "6. Данные: зелёный канал",
   7: "7. Данные: красный канал",
@@ -222,13 +227,15 @@ const STEPS = {
 const esp = (pin, hole) => ({ k: "esp", pin, hole: hole || (pin <= 20 ? "a" : "j") });
 const evm = (h, pin) => ({ k: "evm", h, pin });
 const rail1Minus = (row) => ({ k: "rail", bb: 1, rail: "R-", row }); // правая «−» макетки 1, ближе к EVM
+const rail1Plus = (row) => ({ k: "rail", bb: 1, rail: "R+", row }); // правая «+» макетки 1: 3.3 В
 const rail2Minus = (row) => ({ k: "rail", bb: 2, rail: "L-", row });
 const rail2Plus = (row) => ({ k: "rail", bb: 2, rail: "L+", row });
 const hole2 = (row, col) => ({ k: "bb", bb: 2, row, col });
 
 const WIRES = [];
-function wire(id, stage, group, step, color, label, from, to, note) {
-  WIRES.push({ id, stage, group, step, color, label, from, to, note: note || "" });
+// extra: провод не из ленты дюпонов (в ленте по 4 каждого цвета, их не хватает).
+function wire(id, stage, group, step, color, label, from, to, note, extra) {
+  WIRES.push({ id, stage, group, step, color, label, from, to, note: note || "", extra: !!extra });
 }
 
 // Этап 1: проектор.
@@ -246,6 +253,9 @@ wire("tie-d23", 1, "gnd", 3, "grey", "Data23 (B0) → GND", rail1Minus(24), evm(
 wire("tie-hp", 1, "gnd", 3, "grey", "HOST_PRESENTZ → GND", rail1Minus(25), evm("P2", 43),
   "Обязательно. Иначе EVM сам даёт 1.8 В на VINTF и спорит с нашими 3.3 В. Только на землю, не на GPIO: подтяжка к SYSPWR.");
 wire("vintf", 1, "ctrl", 4, "red", "3V3 → VINTF", esp(36, "j"), evm("P2", 3), "Питание интерфейса EVM от 3.3 В платы.");
+wire("rail-3v3", 1, "ctrl", 4, "orange", "3V3 → рейка +", esp(36, "i"), rail1Plus(6), "3.3 В на правую рейку «+» макетки 1.");
+wire("proj-on", 1, "ctrl", 4, "white", "3V3 → PROJ_ON_EXT", rail1Plus(8), evm("P2", 15),
+  "Обязательно при HOST_PRESENTZ на земле: хост включает EVM через PROJ_ON_EXT (DLPU049 §2.1). Без него проектор не стартует. Проверено 2026-12-06: 3.3 В хватает.");
 wire("scl", 1, "ctrl", 4, "yellow", "SCL → EXT_SCL", esp(16, "a"), evm("P2", 19), "Цвета как у STEMMA QT/Qwiic: SCL жёлтый.");
 wire("sda", 1, "ctrl", 4, "blue", "SDA → EXT_SDA", esp(17, "a"), evm("P2", 20), "SDA синий.");
 wire("b2", 1, "B", 5, "red", "B2 GPIO2 → Data17", esp(15), evm("P1", 16));
@@ -272,9 +282,9 @@ wire("vsync", 1, "sync", 8, "white", "VSYNC GPIO46 → VSYNC", esp(24), evm("P1"
 
 // Этап 2: ввод. Остатки ленты, до шин на макетке 2.
 wire("in-gnd", 2, "in", 9, "black", "рейка − → рейка − М2", rail1Minus(28), rail2Minus(6), "Перенос земли на макетку 2 для модулей.");
-wire("in-3v3", 2, "in", 9, "orange", "3V3 → рейка +", esp(36, "i"), rail2Plus(5),
-  "Красных не осталось: все 4 ушли на бит 2 и VINTF. Пометь провод.");
-wire("in-sda", 2, "in", 9, "white", "SDA → шина, ряд 3", esp(17, "b"), hole2(3, "a"), "PN532 и AS5600 SDA в ряд 3.");
+wire("in-3v3", 2, "in", 9, "red", "рейка + → рейка + М2", rail1Plus(28), rail2Plus(5),
+  "Перенос 3.3 В на макетку 2 для модулей.", true);
+wire("in-sda", 2, "in", 9, "blue", "SDA → шина, ряд 3", esp(17, "b"), hole2(3, "a"), "PN532 и AS5600 SDA в ряд 3.", true);
 wire("in-scl", 2, "in", 9, "grey", "SCL → шина, ряд 4", esp(16, "b"), hole2(4, "a"), "PN532 и AS5600 SCL в ряд 4.");
 wire("in-ir", 2, "in", 9, "green", "GPIO47 → TSOP OUT", esp(22), hole2(10, "a"),
   "TSOP: 1 OUT, 2 GND, 3 VS. VS от рейки + через 100 Ом, 4.7 мкФ + 0.1 мкФ на землю.");
@@ -571,7 +581,7 @@ function buildList() {
     const c1 = tr.insertCell();
     c1.innerHTML = `<span class="sw" style="background:${COLORS[w.color]}" title="${COLOR_RU[w.color]}"></span>`;
     const c2 = tr.insertCell();
-    c2.textContent = w.label;
+    c2.textContent = w.label + (w.extra ? " (доп.)" : "");
     const c3 = tr.insertCell();
     c3.className = "mono";
     c3.textContent = `${short(w.from)} → ${short(w.to)}`;
@@ -585,7 +595,12 @@ function buildLegend() {
   const box = document.getElementById("legend");
   box.textContent = "";
   const used = {};
-  for (const w of WIRES) if (state.stage === "all" || w.stage === 1) used[w.color] = (used[w.color] || 0) + 1;
+  let extra = 0;
+  for (const w of WIRES) {
+    if (state.stage !== "all" && w.stage !== 1) continue;
+    if (w.extra) { extra++; continue; }
+    used[w.color] = (used[w.color] || 0) + 1;
+  }
   let over = [];
   for (const c of Object.keys(COLORS)) {
     const n = used[c] || 0;
@@ -597,7 +612,8 @@ function buildLegend() {
   const total = Object.values(used).reduce((s, n) => s + n, 0);
   document.getElementById("legend-note").textContent =
     `Всего ${total} из ${Object.keys(COLORS).length * WIRES_PER_COLOR}.` +
-    (over.length ? ` Не хватает: ${over.join(", ")}.` : "");
+    (over.length ? ` Не хватает: ${over.join(", ")}.` : "") +
+    (extra ? ` Ещё ${extra} провода не из ленты (в списке «доп.»).` : "");
 }
 
 function buildControls() {
@@ -673,7 +689,7 @@ svg.addEventListener("click", () => setPinned(null));
     if (!COLORS[w.color]) throw new Error(`нет цвета ${w.color}`);
   }
   const all = {};
-  for (const w of WIRES) all[w.color] = (all[w.color] || 0) + 1;
+  for (const w of WIRES) if (!w.extra) all[w.color] = (all[w.color] || 0) + 1;
   for (const [c, n] of Object.entries(all)) if (n > WIRES_PER_COLOR) throw new Error(`${c}: ${n} проводов, в ленте ${WIRES_PER_COLOR}`);
 })();
 
