@@ -9,6 +9,7 @@
 ## notes/
 - `toolchain.md`: окружение прошивки: версии, сборка, прошивка, почему std и такой nightly.
 - `debugging.md`: план отладки: USB-Serial-JTAG на GPIO24/25, OpenOCD + gdb, GDB-стаб и core dump через UART.
+- `content.md`: контент на SD-карте: диафильмы, видео MJPEG, ограничения JPEG-декодера P4.
 
 ## datasheets/
 - `PN532_C1_NXP_datasheet.pdf`: NXP PN532, даташит чипа.

@@ -8,3 +8,5 @@
         clippy::float_arithmetic
     )
 )]
+
+pub mod mjpeg;
