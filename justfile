@@ -75,6 +75,10 @@ board-info:
 erase:
     espflash erase-flash --chip esp32p4 {{port_arg}}
 
+# Convert a folder of pictures into SD card film frames (640x360 baseline JPEG)
+frames src dst:
+    scripts/prepare_frames.sh {{src}} {{dst}}
+
 # Remove the build output. Keeps ESP-IDF in firmware/.embuild
 clean:
     cd firmware && cargo clean
