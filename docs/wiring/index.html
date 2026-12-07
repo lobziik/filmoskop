@@ -70,7 +70,7 @@
 
 <main>
   <div class="card" id="diagram">
-    <svg id="svg" viewBox="0 0 960 600" aria-label="Схема проводов"></svg>
+    <svg id="svg" viewBox="0 0 960 620" aria-label="Схема проводов"></svg>
   </div>
 
   <div class="stack">
@@ -78,7 +78,7 @@
       <h2>Вид</h2>
       <div class="row"><span class="lbl">Этап</span>
         <div class="seg" id="stage">
-          <button data-v="1">1: проектор</button><button data-v="all">всё, с вводом</button>
+          <button data-v="1">1: проектор</button><button data-v="2">2: ввод</button><button data-v="all">всё</button>
         </div>
       </div>
       <div class="row"><span class="lbl">Группы</span><div class="chips" id="groups"></div></div>
@@ -120,6 +120,11 @@
       <table id="list"></table>
     </div>
 
+    <div class="card" id="parts-card">
+      <h2>Детали этапа 2 (макетка 2)</h2>
+      <table id="parts"></table>
+    </div>
+
     <div class="card">
       <h2>Цвета: занято из 4</h2>
       <div class="legend" id="legend"></div>
@@ -159,7 +164,8 @@
         <li>У EVM сверху гнёзда (кейп для BeagleBone), в них идут штыри дюпонов.</li>
         <li>Этап 1 обходится одной макеткой: земля для неиспользуемых входов идёт с правой рейки «−» макетки 1 (внешняя, синяя). Все её провода в рядах 17–25. На некоторых макетках рейка разрезана посередине: эти ряды в одной половине, но проверь прозвонкой.</li>
         <li>Левые рейки макетки 2: внешняя «−», внутренняя «+».</li>
-        <li>Этап 2 (модули ввода) нарисован до шин на макетке 2. Сами модули ставятся рядом короткими перемычками: PN532 и AS5600 на ряды 3 (SDA) и 4 (SCL) и рейки, TSOP на ряд 10, концевик между рядом 14 и рейкой «−».</li>
+        <li>Этап 2, сверху вниз: TSOP (ряды 2–4) с фильтром питания, концевик (ряд 6), AS5600 (ряды 9–14, его ряды 12 и 13 служат шиной SCL/SDA), PN532 (колонка j, ряды 27–30, плата наружу вправо). Перемычки берутся из запаса дюпонов (помечены «запас»).</li>
+        <li>Перед этапом 2 переставить оранжевый провод PROJ_ON_EXT из дырки i пина 36 на рейку «+» макетки 1, а в дырку i воткнуть белый «3V3 → рейка +».</li>
       </ul>
     </div>
   </div>
@@ -220,7 +226,10 @@ const STEPS = {
   6: "6. Данные: зелёный канал",
   7: "7. Данные: красный канал",
   8: "8. Синхросигналы, провода короче",
-  9: "9. Этап 2: модули ввода",
+  9: "9. Этап 2: питание макетки 2",
+  10: "10. Этап 2: сигналы от ESP",
+  11: "11. Этап 2: перемычки на рейки",
+  12: "12. Этап 2: PN532 (перемычки)",
 };
 
 // Концы проводов.
@@ -233,7 +242,7 @@ const rail2Plus = (row) => ({ k: "rail", bb: 2, rail: "L+", row });
 const hole2 = (row, col) => ({ k: "bb", bb: 2, row, col });
 
 const WIRES = [];
-// extra: провод не из ленты дюпонов (в ленте по 4 каждого цвета, их не хватает).
+// extra: провод из запаса дюпонов, не из основной ленты (в ней по 4 каждого цвета).
 function wire(id, stage, group, step, color, label, from, to, note, extra) {
   WIRES.push({ id, stage, group, step, color, label, from, to, note: note || "", extra: !!extra });
 }
@@ -253,7 +262,9 @@ wire("tie-d23", 1, "gnd", 3, "grey", "Data23 (B0) → GND", rail1Minus(24), evm(
 wire("tie-hp", 1, "gnd", 3, "grey", "HOST_PRESENTZ → GND", rail1Minus(25), evm("P2", 43),
   "Обязательно. Иначе EVM сам даёт 1.8 В на VINTF и спорит с нашими 3.3 В. Только на землю, не на GPIO: подтяжка к SYSPWR.");
 wire("vintf", 1, "ctrl", 4, "red", "3V3 → VINTF", esp(36, "j"), evm("P2", 3), "Питание интерфейса EVM от 3.3 В платы.");
-wire("proj-on", 1, "ctrl", 4, "orange", "3V3 → PROJ_ON_EXT", esp(36, "i"), evm("P2", 15),
+wire("rail-3v3", 1, "ctrl", 4, "white", "3V3 → рейка +", esp(36, "i"), rail1Plus(6),
+  "3.3 В на правую рейку «+» макетки 1: от неё PROJ_ON_EXT и питание модулей на макетке 2.");
+wire("proj-on", 1, "ctrl", 4, "orange", "рейка + → PROJ_ON_EXT", rail1Plus(8), evm("P2", 15),
   "Обязательно при HOST_PRESENTZ на земле: хост включает EVM через PROJ_ON_EXT (DLPU049 §2.1). Без него проектор не стартует. Проверено 2026-12-06: 3.3 В хватает.");
 wire("scl", 1, "ctrl", 4, "yellow", "SCL → EXT_SCL", esp(16, "a"), evm("P2", 19), "Цвета как у STEMMA QT/Qwiic: SCL жёлтый.");
 wire("sda", 1, "ctrl", 4, "blue", "SDA → EXT_SDA", esp(17, "a"), evm("P2", 20), "SDA синий.");
@@ -279,15 +290,45 @@ wire("pclk", 1, "sync", 8, "white", "PCLK GPIO32 → PCLK", esp(26), evm("P1", 2
 wire("hsync", 1, "sync", 8, "white", "HSYNC GPIO33 → HSYNC", esp(25), evm("P1", 29));
 wire("vsync", 1, "sync", 8, "white", "VSYNC GPIO46 → VSYNC", esp(24), evm("P1", 27), "GPIO46 в домене VDD_IO_5: прошивка включает LDO VO4 на 3.3 В.");
 
-// Этап 2: ввод. Остатки ленты, до шин на макетке 2.
-wire("in-gnd", 2, "in", 9, "black", "рейка − → рейка − М2", rail1Minus(28), rail2Minus(6), "Перенос земли на макетку 2 для модулей.");
-wire("in-3v3", 2, "in", 9, "red", "рейка + → рейка + М2", rail1Plus(28), rail2Plus(5),
-  "Свободной дырки у пина 36 (3V3) нет: i занята PROJ_ON_EXT, j занята VINTF. Перед этапом 2 запитать рейку «+» макетки 1 от пина 36 и перевести PROJ_ON_EXT на рейку.", true);
-wire("in-sda", 2, "in", 9, "blue", "SDA → шина, ряд 3", esp(17, "b"), hole2(3, "a"), "PN532 и AS5600 SDA в ряд 3.", true);
-wire("in-scl", 2, "in", 9, "grey", "SCL → шина, ряд 4", esp(16, "b"), hole2(4, "a"), "PN532 и AS5600 SCL в ряд 4.");
-wire("in-ir", 2, "in", 9, "green", "GPIO47 → TSOP OUT", esp(22), hole2(10, "a"),
-  "TSOP: 1 OUT, 2 GND, 3 VS. VS от рейки + через 100 Ом, 4.7 мкФ + 0.1 мкФ на землю.");
-wire("in-sw", 2, "in", 9, "violet", "GPIO48 → концевик", esp(21), hole2(14, "a"), "Концевик между рядом 14 и рейкой «−». Подтяжка внутренняя.");
+// Этап 2: модули ввода на макетке 2. Ряды 12 (SCL) и 13 (SDA) с ножками AS5600 служат шиной I2C.
+wire("in-gnd", 2, "in", 9, "black", "рейка − → рейка − М2", rail1Minus(28), rail2Minus(1), "Перенос земли на макетку 2.");
+wire("in-3v3", 2, "in", 9, "red", "рейка + → рейка + М2", rail1Plus(28), rail2Plus(1), "Перенос 3.3 В на макетку 2.", true);
+wire("in-scl", 2, "in", 10, "grey", "SCL → ряд 12 (AS5600 SCL)", esp(16, "b"), hole2(12, "a"), "Ряд 12 = шина SCL: ESP, AS5600, PN532.");
+wire("in-sda", 2, "in", 10, "blue", "SDA → ряд 13 (AS5600 SDA)", esp(17, "b"), hole2(13, "a"), "Ряд 13 = шина SDA: ESP, AS5600, PN532.", true);
+wire("in-ir", 2, "in", 10, "green", "GPIO47 → TSOP OUT (ряд 2)", esp(22), hole2(2, "a"), "Выход TSOP открытый коллектор с подтяжкой внутри.");
+wire("in-sw", 2, "in", 10, "violet", "GPIO48 → концевик (ряд 6)", esp(21), hole2(6, "a"), "Подтяжка вверх внутри GPIO48, концевик замыкает на землю.");
+// Перемычки на макетке 2: короткие, из запаса.
+wire("j-as-vin", 2, "in", 11, "red", "AS5600 VIN → рейка +", hole2(9, "c"), rail2Plus(9), "Перемычка.", true);
+wire("j-as-gnd", 2, "in", 11, "black", "AS5600 GND → рейка −", hole2(11, "c"), rail2Minus(11), "Перемычка.", true);
+wire("j-ir-gnd", 2, "in", 11, "black", "TSOP GND → рейка −", hole2(3, "b"), rail2Minus(3), "Перемычка.", true);
+wire("j-pn-gnd", 2, "in", 12, "black", "PN532 GND → рейка −", hole2(27, "f"), rail2Minus(27), "Перемычка через канавку.", true);
+wire("j-pn-vcc", 2, "in", 12, "red", "PN532 VCC → рейка +", hole2(28, "f"), rail2Plus(28),
+  "Только 3.3 В: на модуле преобразователь уровней, I2C будет на напряжении VCC.", true);
+wire("j-pn-sda", 2, "in", 12, "blue", "PN532 SDA → ряд 13", hole2(29, "f"), hole2(13, "b"), "Перемычка на шину SDA.", true);
+wire("j-pn-scl", 2, "in", 12, "yellow", "PN532 SCL → ряд 12", hole2(30, "f"), hole2(12, "b"), "Перемычка на шину SCL.", true);
+
+// Детали на макетке 2: ножки занимают дырки. box: корпус над макеткой, колонка начала, ширина
+// в шагах (отрицательная влево), ряды от и до.
+const PARTS = [
+  { id: "tsop", label: "TSOP4838", kind: "module", box: ["e", 1.4, 1.4, 4.6], pins: [
+    ["OUT", hole2(2, "e")], ["GND", hole2(3, "e")], ["VS", hole2(4, "e")]],
+    note: "Купол к себе: 1 OUT, 2 GND, 3 VS. Ножки в колонку e, ряды 2–4." },
+  { id: "r-ir", label: "100 Ом", kind: "R", pins: [["", rail2Plus(4)], ["", hole2(4, "b")]],
+    note: "Фильтр питания TSOP: рейка «+» → VS." },
+  { id: "c-ir-big", label: "4.7 мкФ", kind: "C", pins: [["+", hole2(4, "c")], ["−", rail2Minus(5)]],
+    note: "Электролит: длинная ножка (+) в ряд 4 (VS), короткая на рейку «−»." },
+  { id: "c-ir-small", label: "0.1 мкФ", kind: "C", pins: [["", hole2(4, "d")], ["", rail2Minus(6)]],
+    note: "Керамика: VS → земля, как можно ближе к TSOP." },
+  { id: "switch", label: "концевик", kind: "SW", pins: [["NO", hole2(6, "c")], ["COM", rail2Minus(7)]],
+    note: "Микропереключатель: NO в ряд 6 (GPIO48), COM на рейку «−». Нажат = 0." },
+  { id: "as5600", label: "AS5600", kind: "module", box: ["e", 7.6, 7.2, 15.8], pins: [
+    ["VIN", hole2(9, "e")], ["3Vo", hole2(10, "e")], ["GND", hole2(11, "e")],
+    ["SCL", hole2(12, "e")], ["SDA", hole2(13, "e")], ["OUT", hole2(14, "e")]],
+    note: "Adafruit AS5600: гребёнка в колонку e, ряды 9–14, плата над канавкой и колонками f–j. Магнит над чипом, 0.5–3 мм. 3Vo и OUT не подключаем. Адрес 0x36." },
+  { id: "pn532", label: "PN532 NFC V3", kind: "module", box: ["j", 17, 20, 36], pins: [
+    ["GND", hole2(27, "j")], ["VCC", hole2(28, "j")], ["SDA", hole2(29, "j")], ["SCL", hole2(30, "j")]],
+    note: "Прямые штыри только на I2C-гребёнку. Ножки в колонку j, ряды 27–30, плата наружу вправо, за рейки: иначе она закроет дырки f–i этих рядов. DIP: 1 ON, 2 OFF. Металл под антенной уменьшает дальность чтения." },
+];
 
 // ---------- Геометрия ----------
 
@@ -365,6 +406,11 @@ const state = Object.assign(
   JSON.parse(localStorage.getItem(STORE) || "{}"),
 );
 const save = () => localStorage.setItem(STORE, JSON.stringify(state));
+// Ссылка с #all открывает оба этапа.
+if (location.hash === "#all") state.stage = "all";
+if (location.hash === "#stage2") state.stage = "2";
+/// Провод входит в выбранный этап: "1", "2" или "all".
+const inStage = (w) => state.stage === "all" || String(w.stage) === state.stage;
 let hover = null;
 let pinned = null;
 
@@ -479,8 +525,66 @@ function drawEvm() {
   }
 }
 
+function drawParts() {
+  const layer = el("g", {});
+  for (const part of PARTS) {
+    const g = el("g", { class: "pin", "data-tip": `${part.label}: ${part.note}` }, layer);
+    const pts = part.pins.map(([, e]) => pt(e));
+    if (part.kind === "module") {
+      const [col, width, r0, r1] = part.box;
+      const [cx] = bbXY(2, 1, col);
+      const [, y0] = bbXY(2, r0, "a");
+      const [, y1] = bbXY(2, r1, "a");
+      const x0 = cx - 7;
+      const w = width * P;
+      const colors = { as5600: "#1d2a4a", pn532: "#c62f24", tsop: "#222" };
+      el("rect", { x: x0, y: y0, width: w, height: y1 - y0, rx: 5, fill: colors[part.id], opacity: part.id === "pn532" ? 0.55 : 0.92,
+        stroke: "#000", "stroke-dasharray": part.id === "pn532" ? "5 3" : "none" }, g);
+      const tsop = part.id === "tsop";
+      el("text", { x: tsop ? x0 + w + 36 : x0 + w / 2, y: tsop ? y0 + 6 : (y0 + y1) / 2 + 3, "text-anchor": tsop ? "start" : "middle", "font-size": 9,
+        fill: tsop ? "#222" : "#fff", "font-weight": 700 }, g, part.label);
+      part.pins.forEach(([name], i) => {
+        const [x, y] = pts[i];
+        el("circle", { cx: x, cy: y, r: 3.6, fill: "#d4af37", stroke: "#000", "stroke-width": .6 }, g);
+        el("text", { x: x + 6, y: y + 3, "font-size": 7.5, fill: "#fff" }, g, name);
+      });
+    } else {
+      const [[ax, ay], [bx, by]] = pts;
+      el("line", { x1: ax, y1: ay, x2: bx, y2: by, stroke: "#777", "stroke-width": 1.6 }, g);
+      const mx = (ax + bx) / 2;
+      const my = (ay + by) / 2;
+      if (part.kind === "R") {
+        el("rect", { x: mx - 8, y: my - 4, width: 16, height: 8, rx: 2, fill: "#d8c08a", stroke: "#6b5a2e" }, g);
+      } else if (part.kind === "C") {
+        el("rect", { x: mx - 5, y: my - 6, width: 10, height: 12, rx: 2, fill: part.label.startsWith("4.7") ? "#2a4f9e" : "#d9a441", stroke: "#222" }, g);
+      } else {
+        el("rect", { x: mx - 7, y: my - 6, width: 14, height: 12, rx: 2, fill: "#333", stroke: "#000" }, g);
+      }
+      for (const [x, y] of pts) el("circle", { cx: x, cy: y, r: 2.6, fill: "#999", stroke: "#000", "stroke-width": .6 }, g);
+    }
+  }
+}
+
+function buildParts() {
+  const card = document.getElementById("parts-card");
+  card.style.display = state.stage === "1" ? "none" : "";
+  const t = document.getElementById("parts");
+  t.textContent = "";
+  for (const part of PARTS) {
+    const tr = t.insertRow();
+    const c1 = tr.insertCell();
+    c1.innerHTML = `<b>${part.label}</b>`;
+    const c2 = tr.insertCell();
+    c2.className = "mono";
+    c2.textContent = part.pins.map(([n, e]) => (n ? `${n}:` : "") + short(e)).join(", ");
+    const c3 = tr.insertCell();
+    c3.className = "note";
+    c3.textContent = part.note;
+  }
+}
+
 function visible(w) {
-  if (state.stage === "1" && w.stage !== 1) return false;
+  if (!inStage(w)) return false;
   if (state.off.includes(w.group)) return false;
   if (state.doneMode === "hide" && state.done[w.id]) return false;
   return true;
@@ -520,6 +624,9 @@ function render() {
   if (state.stage === "1") svg.lastChild.setAttribute("opacity", 0.35);
   drawEsp();
   drawEvm();
+  if (state.stage !== "1") {
+    drawParts();
+  }
   drawWires();
   applyHighlight();
 }
@@ -551,7 +658,7 @@ function buildList() {
   t.textContent = "";
   let step = null;
   for (const w of [...WIRES].sort((x, y) => x.step - y.step)) {
-    if (state.stage === "1" && w.stage !== 1) continue;
+    if (!inStage(w)) continue;
     if (w.step !== step) {
       step = w.step;
       const tr = t.insertRow();
@@ -580,7 +687,7 @@ function buildList() {
     const c1 = tr.insertCell();
     c1.innerHTML = `<span class="sw" style="background:${COLORS[w.color]}" title="${COLOR_RU[w.color]}"></span>`;
     const c2 = tr.insertCell();
-    c2.textContent = w.label + (w.extra ? " (доп.)" : "");
+    c2.textContent = w.label + (w.extra ? " (запас)" : "");
     const c3 = tr.insertCell();
     c3.className = "mono";
     c3.textContent = `${short(w.from)} → ${short(w.to)}`;
@@ -596,7 +703,7 @@ function buildLegend() {
   const used = {};
   let extra = 0;
   for (const w of WIRES) {
-    if (state.stage !== "all" && w.stage !== 1) continue;
+    if (!inStage(w)) continue;
     if (w.extra) { extra++; continue; }
     used[w.color] = (used[w.color] || 0) + 1;
   }
@@ -612,7 +719,7 @@ function buildLegend() {
   document.getElementById("legend-note").textContent =
     `Всего ${total} из ${Object.keys(COLORS).length * WIRES_PER_COLOR}.` +
     (over.length ? ` Не хватает: ${over.join(", ")}.` : "") +
-    (extra ? ` Ещё ${extra} провода не из ленты (в списке «доп.»).` : "");
+    (extra ? ` Ещё ${extra} из запаса (в списке «запас»).` : "");
 }
 
 function buildControls() {
@@ -648,7 +755,7 @@ function buildControls() {
   document.getElementById("reset").onclick = () => { state.done = {}; save(); refresh(); };
 }
 
-function refresh() { buildControls(); buildList(); buildLegend(); render(); }
+function refresh() { buildControls(); buildList(); buildParts(); buildLegend(); render(); }
 
 // ---------- Подсказка ----------
 
@@ -686,6 +793,14 @@ svg.addEventListener("click", () => setPinned(null));
       if (e.k === "evm" && !EVM_PINS[e.h][e.pin]) throw new Error(`провод на N/A пин ${e.h}.${e.pin}`);
     }
     if (!COLORS[w.color]) throw new Error(`нет цвета ${w.color}`);
+  }
+  for (const part of PARTS) {
+    for (const [, e] of part.pins) {
+      if (e.k !== "bb") continue;
+      const key = `bb:${e.row}:${e.col}`;
+      if (seen.has(key)) throw new Error(`ножка ${part.id} в занятой дырке: ${key} (${seen.get(key)})`);
+      seen.set(key, part.id);
+    }
   }
   const all = {};
   for (const w of WIRES) if (!w.extra) all[w.color] = (all[w.color] || 0) + 1;
