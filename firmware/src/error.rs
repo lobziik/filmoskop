@@ -71,6 +71,13 @@ pub(crate) enum BootError {
         path: std::path::PathBuf,
         max: usize,
     },
+    /// A file is larger than its read buffer.
+    FileTooLarge {
+        path: std::path::PathBuf,
+        max: usize,
+    },
+    /// No memory for a buffer.
+    NoMemory { what: &'static str, bytes: usize },
 }
 
 /// ESP-IDF prints the `Debug` form when `main` returns an error, so it has the full message.
@@ -123,6 +130,12 @@ impl fmt::Debug for BootError {
                 "{}: a frame is larger than {max} bytes, or has no JPEG end marker",
                 path.display()
             ),
+            Self::FileTooLarge { path, max } => write!(
+                f,
+                "{}: larger than {max} bytes. Use a lower quality (Q) in prepare_frames.sh.",
+                path.display()
+            ),
+            Self::NoMemory { what, bytes } => write!(f, "no memory for {what} ({bytes} bytes)"),
             Self::AutoFramingRange(v) => {
                 write!(f, "auto framing back porch {v} does not fit in 12 bits")
             }

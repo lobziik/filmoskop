@@ -1,6 +1,7 @@
 //! Calls into ESP-IDF. This is the only module with unsafe code.
 
 mod jpeg;
+mod mem;
 mod panel;
 
 use core::ffi::{c_char, c_int};
@@ -8,6 +9,7 @@ use core::ptr;
 
 use esp_idf_svc::sys::{self, EspError, esp};
 pub(crate) use jpeg::{JpegDecoder, JpegError};
+pub(crate) use mem::{DMA_ALIGN, DmaBuf};
 pub(crate) use panel::{FrameSync, RgbPanel, RgbPanelError};
 
 /// Application descriptor. The bootloader and the `app_init` log read it.

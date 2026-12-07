@@ -7,8 +7,8 @@ use esp_idf_svc::hal::delay::FreeRtos;
 use testcard::Rgb;
 
 use crate::error::BootError;
-use crate::media::Media;
-use crate::{ffi, films, video};
+use crate::media::{Media, SdBufs};
+use crate::{ffi, video};
 
 /// What the drawing thread shows, in order.
 #[derive(Debug, Clone, Copy)]
@@ -36,9 +36,6 @@ const STEPS: [(Step, u32); 4] = [
 /// 30 fps, two output frames each at 60 Hz (`docs/notes/content.md`).
 const VIDEO_FPS: u32 = 30;
 
-/// Bytes to read from a video file at a time.
-pub(crate) const VIDEO_READ_BYTES: usize = 64 * 1024;
-
 /// Shows [`STEPS`] in a loop. Runs on the drawing thread and owns the panel and the decoder.
 pub(crate) fn render(
     mut panel: ffi::RgbPanel,
@@ -59,12 +56,17 @@ pub(crate) fn render(
                 }
                 Step::Video => {
                     for path in &media.videos {
-                        play_video(&mut panel, &sync, &mut decoder, path, &mut media.video_buf)?;
+                        play_video(&mut panel, &sync, &mut decoder, path, &mut media.bufs)?;
                     }
                 }
                 Step::Films => {
                     for film in &media.films {
-                        slideshow(&mut panel, &sync, &mut decoder, film, time_ms)?;
+                        log::info!("Film {}: {} frames", film.name, film.frames.len());
+                        for path in &film.frames {
+                            let buf = &mut media.bufs.file;
+                            show_still(&mut panel, &sync, &mut decoder, path, buf)?;
+                            FreeRtos::delay_ms(time_ms);
+                        }
                     }
                 }
                 Step::Demo => {
@@ -109,22 +111,25 @@ fn decode_into_back(
 /// Plays the MJPEG stream at `path` at [`VIDEO_FPS`]: read, cut into frames
 /// (`film_core::mjpeg`), decode, show each frame at its time. A late frame is shown late, not
 /// skipped. The frame loop does not log or allocate; it logs a summary at the end.
+/// `bufs.file` holds the unscanned stream; the SD reads into `bufs.read`, then the data moves to
+/// `bufs.file`.
 fn play_video(
     panel: &mut ffi::RgbPanel,
     sync: &ffi::FrameSync,
     decoder: &mut ffi::JpegDecoder,
     path: &std::path::Path,
-    buf: &mut [u8],
+    bufs: &mut SdBufs,
 ) -> Result<(), BootError> {
     use std::io::Read as _;
 
     use film_core::mjpeg::Scan;
 
+    let (buf, chunk) = (&mut *bufs.file, &mut *bufs.read);
     let read_err = |err| BootError::Read {
         path: path.to_path_buf(),
         err,
     };
-    let max = buf.len().saturating_sub(VIDEO_READ_BYTES);
+    let max = buf.len().saturating_sub(chunk.len());
     let too_large = || BootError::VideoFrameTooLarge {
         path: path.to_path_buf(),
         max,
@@ -163,13 +168,12 @@ fn play_video(
                 buf.copy_within(keep..end, 0);
                 end -= keep;
                 begin = 0;
-                let room = buf
-                    .get_mut(end..end + VIDEO_READ_BYTES)
-                    .ok_or_else(too_large)?;
-                let n = file.read(room).map_err(read_err)?;
+                let n = file.read(chunk).map_err(read_err)?;
                 if n == 0 {
                     break;
                 }
+                let room = buf.get_mut(end..end + n).ok_or_else(too_large)?;
+                room.copy_from_slice(chunk.get(..n).ok_or_else(too_large)?);
                 end += n;
             }
         }
@@ -184,55 +188,35 @@ fn play_video(
     Ok(())
 }
 
-/// Shows each frame of `film` for `frame_ms`: read the file, decode it with the hardware decoder,
-/// copy it into the back buffer, show it. Logs the time of each part.
-fn slideshow(
+/// Shows the film frame file at `path`: read it into `buf` (DMA-aligned, see
+/// [`crate::media::read_file`]), decode it with the hardware decoder, copy it into the back
+/// buffer, show it. Logs the read time and the decode + copy time.
+fn show_still(
     panel: &mut ffi::RgbPanel,
     sync: &ffi::FrameSync,
     decoder: &mut ffi::JpegDecoder,
-    film: &films::Film,
-    frame_ms: u32,
+    path: &std::path::Path,
+    buf: &mut [u8],
 ) -> Result<(), BootError> {
-    log::info!("Film {}: {} frames", film.name, film.frames.len());
-    for (i, path) in film.frames.iter().enumerate() {
-        let t0 = Instant::now();
-        let jpeg = std::fs::read(path).map_err(|err| BootError::Read {
-            path: path.clone(),
-            err,
-        })?;
-        let t1 = Instant::now();
-        let picture = decoder.decode(&jpeg).map_err(|err| BootError::Decode {
-            path: path.clone(),
-            err,
-        })?;
-        let t2 = Instant::now();
-        let back = panel.back_mut();
-        let size_err = || BootError::FrameSize {
-            path: path.clone(),
-            width: picture.width,
-            height: picture.height,
-            bytes: picture.pixels.len(),
-        };
-        if picture.width != u32::from(video::H_RES) || picture.height != u32::from(video::V_RES) {
-            return Err(size_err());
-        }
-        let pixels = picture.pixels.get(..back.len()).ok_or_else(size_err)?;
-        back.copy_from_slice(pixels);
-        let t3 = Instant::now();
-        if film.name.eq_ignore_ascii_case("test") && i == 0 {
-            log_corners(back);
-        }
-        panel.present(sync)?;
-        log::info!(
-            "{}: {} B, read {:.1} ms, decode {:.1} ms, copy {:.1} ms",
-            path.display(),
-            jpeg.len(),
-            (t1 - t0).as_secs_f64() * 1000.0,
-            (t2 - t1).as_secs_f64() * 1000.0,
-            (t3 - t2).as_secs_f64() * 1000.0,
-        );
-        FreeRtos::delay_ms(frame_ms);
+    let t0 = Instant::now();
+    let len = crate::media::read_file(path, buf)?;
+    let jpeg = buf.get(..len).ok_or(BootError::FileTooLarge {
+        path: path.to_path_buf(),
+        max: len,
+    })?;
+    let t1 = Instant::now();
+    decode_into_back(panel, decoder, jpeg, path)?;
+    let t2 = Instant::now();
+    if path.ends_with("TEST/0001.JPG") {
+        log_corners(panel.back_mut());
     }
+    panel.present(sync)?;
+    log::info!(
+        "{}: {len} B, read {:.1} ms, decode + copy {:.1} ms",
+        path.display(),
+        (t1 - t0).as_secs_f64() * 1000.0,
+        (t2 - t1).as_secs_f64() * 1000.0,
+    );
     Ok(())
 }
 
