@@ -24,13 +24,18 @@
 | `typos-cli` | 1.53.0 | `scripts/bootstrap.sh` | `.tools/bin` |
 | `cargo-deny` | 0.22.2 | `scripts/bootstrap.sh` | `.tools/bin` |
 | `cargo-mutants` | 27.1.0 | `scripts/bootstrap.sh` | `.tools/bin` |
+| Freerouting (автотрассировка `hardware/carrier`) | 2.1.0, SHA-256 в скрипте | `scripts/bootstrap.sh` | `.tools/freerouting/` |
+| KiCad (схема, плата, `kicad-cli`, `pcbnew`) | 10.0.x | ставится руками | `/Applications/KiCad` |
 | Rust-зависимости | | `Cargo.lock`, `firmware/Cargo.lock` | |
 | Конфиг IDF | | `firmware/sdkconfig.defaults` | |
+
+- **Freerouting 2.1.0, а не новее:** версии 2.2–2.6 собраны под Java 25, а 2.1.0 работает на Java 21–24. Для этого релиза GitHub не публикует хеш, поэтому в `bootstrap.sh` записан SHA-256 файла, проверенного 2026-12-09. Запуск без GUI, без API-сервера и без телеметрии (флаги в `hardware/carrier/gen/route.py`).
 
 `.tools/`, `target/`, `firmware/.embuild/` в `.gitignore`. `just` ставит `.tools/bin` первым в `PATH`. `ldproxy` прописан в `firmware/.cargo/config.toml` относительным путём.
 
 ## Предусловия (ставятся руками один раз)
 `rustup`, `pyenv`, `just`, `git`, `cmake`, `ninja`. Python ставит `just bootstrap` через pyenv.
+Для `just carrier` (плата): KiCad 10 в `/Applications/KiCad` и Java 21 или новее.
 - **Почему pyenv, а не uv:** `embuild` вызывает голый `python3` из `PATH` и по его версии называет окружение IDF. Shim-ы pyenv читают `.python-version` везде: в `just`, в голом `cargo`, в IDE. Venv от uv был бы виден только через `just`, а IDE создала бы второе окружение IDF на системном 3.14.
 - Python 3.14 не используем: ESP-IDF 5.5 вышел раньше него.
 

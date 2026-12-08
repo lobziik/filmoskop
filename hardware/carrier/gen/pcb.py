@@ -1,0 +1,234 @@
+"""Builds carrier.kicad_pcb with KiCad's pcbnew module. Runs under KiCad's bundled Python.
+
+Why: footprints placed by the API keep KiCad's own geometry, and every pad position that the
+mechanics depend on is checked after placement (EVM headers, ETH header). Nets come from the
+netlist that `kicad-cli` exported from the schematic, so the board cannot drift from it.
+
+How: called by generate.py as `<kicad python> -I pcb.py <project dir> <netlist>`.
+"""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+from typing import Dict, List, Tuple
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import pcbnew  # noqa: E402  (KiCad module, only in KiCad's Python)
+
+import design  # noqa: E402
+import footprints  # noqa: E402
+from footprints import eth_pin_xy  # noqa: E402
+from schematic import stable_uuid  # noqa: E402
+from sexpr import parse  # noqa: E402
+
+KICAD_FP = Path("/Applications/KiCad/KiCad.app/Contents/SharedSupport/footprints")
+ORIGIN = (50.0, 150.0)  # page position of the cape origin (lower left corner)
+TOL_NM = 1000  # 1 µm
+MECHANICAL_PADS = {"", "MP"}
+# Parts whose silkscreen reference collides with a neighbour: reference goes to the Fab layer.
+DENSE_REFS = {"C3", "C4", "C5", "C8"}
+
+
+class BoardError(RuntimeError):
+    """The board cannot be built as the design requires."""
+
+
+def to_page(x: float, y: float) -> Tuple[float, float]:
+    """Cape coordinates (mm, Y up) -> page coordinates (mm, Y down)."""
+    return ORIGIN[0] + x, ORIGIN[1] - y
+
+
+def vec(x: float, y: float) -> pcbnew.VECTOR2I:
+    """Page mm -> KiCad vector in nm."""
+    return pcbnew.VECTOR2I(pcbnew.FromMM(x), pcbnew.FromMM(y))
+
+
+def read_pin_nets(net_file: Path) -> Dict[str, Dict[str, str]]:
+    """Ref -> pin -> net name, from the exported netlist."""
+    out: Dict[str, Dict[str, str]] = {}
+    for net in parse(net_file.read_text(encoding="utf-8")).child("nets").children("net"):
+        name = str(net.child("name")[1])
+        for node in net.children("node"):
+            out.setdefault(str(node.child("ref")[1]), {})[str(node.child("pin")[1])] = name
+    return out
+
+
+def load_footprint(fpid: str, project: Path) -> pcbnew.FOOTPRINT:
+    """Loads `Lib:Name` from the KiCad library or the project library."""
+    lib, name = fpid.split(":")
+    path = project / "lib" / "carrier.pretty" if lib == "carrier" else KICAD_FP / f"{lib}.pretty"
+    fp = pcbnew.FootprintLoad(str(path), name)
+    if fp is None:
+        raise BoardError(f"footprint {fpid} not found in {path}")
+    fp.SetFPID(pcbnew.LIB_ID(lib, name))
+    return fp
+
+
+def pad_at(fp: pcbnew.FOOTPRINT, number: str) -> Tuple[float, float]:
+    """Page position (mm) of pad `number`."""
+    pads = [p for p in fp.Pads() if p.GetNumber() == number]
+    if len(pads) != 1:
+        raise BoardError(f"{fp.GetReference()}: {len(pads)} pads named {number!r}")
+    pos = pads[0].GetPosition()
+    return pcbnew.ToMM(pos.x), pcbnew.ToMM(pos.y)
+
+
+def near(a: Tuple[float, float], b: Tuple[float, float]) -> bool:
+    """True if two page positions match within TOL_NM."""
+    return all(abs(pcbnew.FromMM(p) - pcbnew.FromMM(q)) <= TOL_NM for p, q in zip(a, b))
+
+
+def field_of(fp: pcbnew.FOOTPRINT, name: str) -> pcbnew.PCB_FIELD:
+    """Returns the footprint field `name`. Raises if the footprint has no such field."""
+    found = [f for f in fp.GetFields() if f.GetName() == name]
+    if len(found) != 1:
+        raise BoardError(f"{fp.GetReference()}: {len(found)} fields named {name!r}")
+    return found[0]
+
+
+def place_header(fp: pcbnew.FOOTPRINT, pin1: Tuple[float, float]) -> None:
+    """Places a BBB 2x23 socket and checks pins 1, 2, 3, 46 against SRM fig. 70."""
+    p1 = to_page(*pin1)
+    want = {"1": p1, "2": (p1[0], p1[1] - 2.54), "3": (p1[0] + 2.54, p1[1]),
+            "46": (p1[0] + 22 * 2.54, p1[1] - 2.54)}
+    fp.SetPosition(vec(*p1))
+    for n, xy in want.items():
+        if not near(pad_at(fp, n), xy):
+            raise BoardError(f"{fp.GetReference()} pin {n} at {pad_at(fp, n)}, expected {xy}")
+
+
+def place_eth(fp: pcbnew.FOOTPRINT, centre: Tuple[float, float]) -> None:
+    """Puts the ETH socket on the bottom side: the ETH hangs upside down, USB-C end at +X."""
+    c = to_page(*centre)
+    fp.SetPosition(vec(*c))
+    fp.Flip(vec(*c), pcbnew.FLIP_DIRECTION_TOP_BOTTOM)
+    for pin in (1, 20, 21, 40):
+        lx, ly = eth_pin_xy(pin)
+        want = (c[0] + lx, c[1] - ly)
+        if not near(pad_at(fp, str(pin)), want):
+            raise BoardError(f"ETH pin {pin} at {pad_at(fp, str(pin))}, expected {want}")
+
+
+# Only these libraries may sit on the bottom side inside the ETH outline: chip passives,
+# well below the ~11 mm gap (1x20 socket ~8.5 mm + ETH header plastic ~2.5 mm, docs/04 §2.3).
+LOW_UNDER_ETH = ("Resistor_SMD", "Capacitor_SMD")
+
+
+def under_eth(board: pcbnew.BOARD) -> List[str]:
+    """Bottom footprints inside the ETH outline that are not low chip passives."""
+    cx, cy = to_page(*design.ETH_CENTRE)
+    x0, x1 = cx - footprints.ETH_W / 2, cx + footprints.ETH_W / 2
+    y0, y1 = cy - footprints.ETH_H / 2, cy + footprints.ETH_H / 2
+    found: List[str] = []
+    for fp in board.GetFootprints():
+        if not fp.IsFlipped() or fp.GetReference() == "J3":
+            continue
+        bb = fp.GetBoundingBox(False)
+        inside = (pcbnew.ToMM(bb.GetRight()) > x0 and pcbnew.ToMM(bb.GetLeft()) < x1
+                  and pcbnew.ToMM(bb.GetBottom()) > y0 and pcbnew.ToMM(bb.GetTop()) < y1)
+        lib = str(fp.GetFPID().GetLibNickname())
+        if inside and lib not in LOW_UNDER_ETH:
+            found.append(f"{fp.GetReference()} ({lib}) is under the ETH; only {LOW_UNDER_ETH} fit")
+    return found
+
+
+def outline(board: pcbnew.BOARD) -> None:
+    """Board edge: the BBB cape rectangle."""
+    pts = [to_page(0, 0), to_page(design.BOARD_W, 0), to_page(design.BOARD_W, design.BOARD_H),
+           to_page(0, design.BOARD_H)]
+    for a, b in zip(pts, pts[1:] + pts[:1]):
+        seg = pcbnew.PCB_SHAPE(board)
+        seg.SetShape(pcbnew.SHAPE_T_SEGMENT)
+        seg.SetStart(vec(*a))
+        seg.SetEnd(vec(*b))
+        seg.SetLayer(pcbnew.Edge_Cuts)
+        seg.SetWidth(pcbnew.FromMM(0.1))
+        board.Add(seg)
+
+
+def gnd_zone(board: pcbnew.BOARD, net: pcbnew.NETINFO_ITEM, layer: int) -> None:
+    """A GND plane over the whole board on `layer`."""
+    zone = pcbnew.ZONE(board)
+    zone.SetLayer(layer)
+    zone.SetNet(net)
+    zone.SetPadConnection(pcbnew.ZONE_CONNECTION_FULL)
+    zone.SetIslandRemovalMode(pcbnew.ISLAND_REMOVAL_MODE_ALWAYS)
+    poly = zone.Outline()
+    poly.NewOutline()
+    for x, y in (to_page(0, 0), to_page(design.BOARD_W, 0),
+                 to_page(design.BOARD_W, design.BOARD_H), to_page(0, design.BOARD_H)):
+        poly.Append(pcbnew.FromMM(x), pcbnew.FromMM(y))
+    board.Add(zone)
+
+
+def build(project: Path, net_file: Path) -> None:
+    """Builds and saves the board."""
+    pin_nets = read_pin_nets(net_file)
+    board = pcbnew.CreateEmptyBoard()
+    board.SetCopperLayerCount(4)
+    nets: Dict[str, pcbnew.NETINFO_ITEM] = {}
+    for name in sorted({n for pins in pin_nets.values() for n in pins.values()}):
+        item = pcbnew.NETINFO_ITEM(board, name)
+        board.Add(item)
+        nets[name] = item
+    problems: List[str] = []
+    for part in design.parts():
+        fp = load_footprint(part.footprint, project)
+        fp.SetReference(part.ref)
+        fp.SetValue(part.value)
+        fp.SetPath(pcbnew.KIID_PATH(f"/{stable_uuid('sym', part.ref)}"))
+        for field_name, text in (("Datasheet", part.datasheet), ("Description", part.note)):
+            field_of(fp, field_name).SetText(text)
+        if part.ref.startswith("H"):
+            fp.Reference().SetVisible(False)
+        if not part.silk_ref or part.ref in DENSE_REFS:
+            # Set before the flip: flipping a bottom part moves F.Fab to B.Fab.
+            fp.Reference().SetLayer(pcbnew.F_Fab)
+        if part.ref.startswith("TP"):
+            fp.Reference().SetTextSize(pcbnew.VECTOR2I(pcbnew.FromMM(0.8), pcbnew.FromMM(0.8)))
+            fp.Reference().SetTextThickness(pcbnew.FromMM(0.12))
+        board.Add(fp)
+        if part.ref in ("J1", "J2"):
+            place_header(fp, (part.place.x, part.place.y))
+        elif part.ref == "J3":
+            place_eth(fp, (part.place.x, part.place.y))
+        else:
+            fp.SetPosition(vec(*to_page(part.place.x, part.place.y)))
+            fp.SetOrientationDegrees(part.place.rot)
+            if part.place.bottom:
+                fp.Flip(fp.GetPosition(), pcbnew.FLIP_DIRECTION_TOP_BOTTOM)
+        wanted = pin_nets.get(part.ref, {})
+        pad_numbers = {p.GetNumber() for p in fp.Pads()}
+        for pin in set(part.pins) - pad_numbers:
+            problems.append(f"{part.ref}: symbol pin {pin} has no pad in {part.footprint}")
+        for pad in fp.Pads():
+            num = pad.GetNumber()
+            if num in wanted:
+                pad.SetNet(nets[wanted[num]])
+            elif num not in part.pins and num not in MECHANICAL_PADS:
+                problems.append(f"{part.ref}: pad {num!r} of {part.footprint} is not in the symbol")
+    problems += under_eth(board)
+    if problems:
+        raise BoardError("\n".join(problems))
+    outline(board)
+    # Drill/place origin at the lower left board corner: CPL and drill coordinates start there.
+    board.GetDesignSettings().SetAuxOrigin(vec(*to_page(0, 0)))
+    gnd_zone(board, nets[f"/{design.GND}"], pcbnew.In1_Cu)
+    board.BuildConnectivity()
+    pcbnew.ZONE_FILLER(board).Fill(board.Zones())
+    out = project / "carrier.kicad_pcb"
+    if not pcbnew.SaveBoard(str(out), board):
+        raise BoardError(f"cannot save {out}")
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 3:
+        print("usage: pcb.py <project dir> <netlist>", file=sys.stderr)
+        sys.exit(2)
+    try:
+        build(Path(sys.argv[1]), Path(sys.argv[2]))
+    except BoardError as err:
+        print(f"error: {err}", file=sys.stderr)
+        sys.exit(1)

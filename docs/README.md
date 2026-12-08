@@ -4,6 +4,7 @@
 - `01-filmoskop-outline.md`: аутлайн проекта.
 - `02-eth-proto-pinmap.md`: распиновка прототипа на ESP32-P4-ETH (v1).
 - `03-dlp2000-startup.md`: старт DLPC2607 и подача видео.
+- `04-carrier.md`: переходник ETH ↔ EVM (rev A): механика, питание, сигналы, открытые вопросы.
 - `wiring/index.html`: интерактивная схема проводов прототипа (две макетки, EVM, цвета дюпонов). Открыть в браузере.
 
 ## notes/
@@ -16,6 +17,11 @@
 - `adafruit-pn532-rfid-nfc_guide.pdf`: гайд Adafruit по PN532 (протокол, примеры).
 - `AS5600_ams_datasheet.pdf`: ams AS5600.
 - `ES8311_codec_datasheet.pdf`: аудиокодек на плате ESP32-P4-ETH.
+- `beaglebone-black-srm.pdf`: BeagleBone Black SRM. Рис. 70 (с. 90): разметка кейпа, по ней стоят P1/P2 и отверстия EVM.
+- `tidrs03.pdf`: сборочный чертёж EVM (TI): стойки M2.5, крепёж движка. Размеров платы нет.
+- `ESP32-P4-ETH-details-size-…webp`: чертёж ETH с размерами (Waveshare).
+- `ESP32-P4-ETH-details-intro-…webp`: фото ETH сверху и снизу: microSD, кнопки, разъём динамика.
+- `ESP32-P4-ETH-mechanical.pdf`: механический чертёж ETH (Waveshare, 2025-12-19): отверстия, высоты RJ45, USB-C и гребёнки.
 
 ## dlp2000-reference/
 - `ti-python-scripts/`: официальные скрипты TI для EVM и библиотека `dlp_lightcrafter` (`lib/.../dpp2607.py`): полный набор регистров DLPC2607 с кодировкой полей. Лицензия BSD (TI).

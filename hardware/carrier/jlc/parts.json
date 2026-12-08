@@ -1,0 +1,123 @@
+{
+ "source": "https://jlcsearch.tscircuit.com/api/search",
+ "fetched": "2026-12-09",
+ "parts": {
+  "C21189": {
+   "mfr": "0603WAF0000T5E",
+   "package": "0603",
+   "is_basic": true,
+   "is_preferred": false,
+   "stock": null,
+   "price": 0.0022,
+   "description": "-55℃~+155℃ 0Ω 100mW 75V Thick Film Resistor ±1% 0603 Chip Resistor - Surface Mount ROHS"
+  },
+  "C23186": {
+   "mfr": "0603WAF5101T5E",
+   "package": "0603",
+   "is_basic": true,
+   "is_preferred": false,
+   "stock": null,
+   "price": 0.0015,
+   "description": "-55℃~+155℃ 100mW 5.1kΩ 75V Thick Film Resistor ±1% ±100ppm/℃ 0603 Chip Resistor - Surface Mount ROHS"
+  },
+  "C25803": {
+   "mfr": "0603WAF1003T5E",
+   "package": "0603",
+   "is_basic": true,
+   "is_preferred": false,
+   "stock": null,
+   "price": 0.0031,
+   "description": "-55℃~+155℃ 100kΩ 100mW 75V Thick Film Resistor ±1% ±100ppm/℃ 0603 Chip Resistor - Surface Mount ROHS"
+  },
+  "C22775": {
+   "mfr": "0603WAF1000T5E",
+   "package": "0603",
+   "is_basic": true,
+   "is_preferred": false,
+   "stock": null,
+   "price": 0.0026,
+   "description": "-55℃~+155℃ 100mW 100Ω 75V Thick Film Resistor ±1% ±100ppm/℃ 0603 Chip Resistor - Surface Mount ROHS"
+  },
+  "C14663": {
+   "mfr": "CC0603KRX7R9BB104",
+   "package": "0603",
+   "is_basic": true,
+   "is_preferred": false,
+   "stock": null,
+   "price": 0.0141,
+   "description": "100nF 50V X7R ±10% 0603 Multilayer Ceramic Capacitors MLCC - SMD/SMT ROHS"
+  },
+  "C15850": {
+   "mfr": "CL21A106KAYNNNE",
+   "package": "0805",
+   "is_basic": true,
+   "is_preferred": false,
+   "stock": null,
+   "price": 0.0692,
+   "description": "10uF 25V X5R ±10% 0805 Multilayer Ceramic Capacitors MLCC - SMD/SMT ROHS"
+  },
+  "C1779": {
+   "mfr": "CL21A475KAQNNNE",
+   "package": "0805",
+   "is_basic": true,
+   "is_preferred": false,
+   "stock": null,
+   "price": 0.0348,
+   "description": "25V 4.7uF X5R ±10% 0805 Multilayer Ceramic Capacitors MLCC - SMD/SMT ROHS"
+  },
+  "C12891": {
+   "mfr": "CL31A226KAHNNNE",
+   "package": "1206",
+   "is_basic": true,
+   "is_preferred": false,
+   "stock": null,
+   "price": 0.1174,
+   "description": "22uF 25V X5R ±10% 1206 Multilayer Ceramic Capacitors MLCC - SMD/SMT ROHS"
+  },
+  "C8678": {
+   "mfr": "SS34",
+   "package": "SMA(DO-214AC)",
+   "is_basic": true,
+   "is_preferred": false,
+   "stock": 1849088,
+   "price": 0.0351,
+   "description": "-55℃~+125℃ 3A 40V 500uA@40V 550mV@3A Independent SMA(DO-214AC) Schottky Diodes ROHS"
+  },
+  "C133658": {
+   "mfr": "SMBJ5.0CA-TR",
+   "package": "SMB(DO-214AA)",
+   "is_basic": false,
+   "is_preferred": false,
+   "stock": null,
+   "price": 0.1916,
+   "description": "13.4V 20uA 298A@8/20us 4kW@8/20us 5V 6.4V Bidirectional IEC 61000-4-2、IEC 61000-4-5、IEC 61000-4-4 TVS SMB(DO-214AA) ESD and Surge Protection (TVS/ESD) ROHS"
+  },
+  "C20812": {
+   "mfr": "SMD1812P200TF16",
+   "package": "1812",
+   "is_basic": false,
+   "is_preferred": false,
+   "stock": 21697,
+   "price": 0.1154,
+   "description": "-40℃~+85℃ 1.1mm 100mΩ 16V 20mΩ 2A 2s 3.41mm 35A 4.73mm 4A 800mW 1812 Resettable Fuses ROHS"
+  },
+  "C5246813": {
+   "mfr": "USB4125-GF-A-0190",
+   "package": "SMD",
+   "is_basic": false,
+   "is_preferred": false,
+   "stock": 1148,
+   "price": 0.9111,
+   "description": "-30℃~+85℃ 1 20 thousand cycles 3A 48V 6P Black Female Surface Mount, Right Angle Type-C SMD USB Connectors ROHS"
+  },
+  "C160404": {
+   "mfr": "SM04B-SRSS-TB(LF)(SN)",
+   "package": "SMD,P=1mm,Surface Mount，Right Angle",
+   "is_basic": false,
+   "is_preferred": false,
+   "stock": 21805,
+   "price": 0.2151,
+   "description": "-25℃~+85℃ 1 1A 1mm 1x4P 2.9mm 4 4.32mm 4P 50V 6mm Auxiliary Solder Pin Copper alloy PA SH Surface Mount, Right Angle Tin UL94V-0 White SMD,P=1mm,卧贴 Wire To Board Connector ROHS"
+  }
+ }
+}

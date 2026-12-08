@@ -79,6 +79,14 @@ erase:
 frames src dst:
     scripts/prepare_frames.sh {{src}} {{dst}}
 
+# Regenerate the carrier (hardware/carrier): schematic, board, routing, ERC, DRC, JLC DFM, fab files
+carrier:
+    python3 hardware/carrier/gen/generate.py
+
+# Refresh the JLC part data snapshot (hardware/carrier/jlc/parts.json). Needs network
+carrier-parts:
+    python3 -I hardware/carrier/gen/jlc.py refresh
+
 # Remove the build output. Keeps ESP-IDF in firmware/.embuild
 clean:
     cd firmware && cargo clean

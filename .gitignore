@@ -14,3 +14,13 @@ docs/dlp2000-reference
 
 # Scratch files: videos and photos from hardware tests.
 tmp/
+
+# KiCad: check reports, local view state, backups, caches.
+/hardware/carrier/build/
+*.kicad_prl
+# KiCad 10 local history snapshots and lock files.
+.history/
+~*.lck
+*-backups/
+fp-info-cache
+__pycache__/
