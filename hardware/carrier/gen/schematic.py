@@ -177,9 +177,10 @@ def _placed(part: Part, sym: SList, root: str) -> SList:
     return s
 
 
-def build(parts: List[Part], out_dir: Path) -> Path:
-    """Writes `carrier.kicad_sch` and `lib/carrier.kicad_sym`. Returns the schematic path."""
-    custom = write_symbol_lib(out_dir / "lib" / f"{PROJECT}.kicad_sym")
+def build(parts: List[Part], out_dir: Path, lib_dir: Path) -> Path:
+    """Writes `out_dir/carrier.kicad_sch` and `lib_dir/carrier.kicad_sym`. Returns the schematic."""
+    lib_dir.mkdir(parents=True, exist_ok=True)
+    custom = write_symbol_lib(lib_dir / f"{PROJECT}.kicad_sym")
     root = stable_uuid("root")
     lib_syms: Dict[str, SList] = {}
     for p in parts:

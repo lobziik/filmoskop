@@ -3,3 +3,5 @@
 pn = "pn"
 # ESP-IDF field names in esp_app_desc_t: reserv1, reserv2, reserv3.
 reserv = "reserv"
+# THT = through-hole technology, in KiCad footprint tags (hardware/carrier/*.kicad_pcb).
+tht = "tht"

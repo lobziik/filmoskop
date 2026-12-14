@@ -5,15 +5,16 @@ description: Change, check or review the Filmoskop carrier board (hardware/carri
 
 # Carrier PCB
 
-The carrier is generated. `hardware/carrier/gen/design.py` is the only place for parts, nets
-and positions. Requirements and hardware sources: `docs/04-carrier.md`.
+The carrier is generated in four variants, `hardware/carrier/<2|4>layer-eth<0|180>`, from one
+schematic. `hardware/carrier/gen/design.py` is the only place for parts, nets and positions. Requirements and hardware sources: `docs/04-carrier.md`.
 
 ## Change something
 1. Edit `design.py` (parts, nets, placement), `rules.py` (net classes, rules),
    `footprints.py` (project footprints) or `jlc.py` (LCSC picks).
 2. A pin or net change starts in `docs/02-eth-proto-pinmap.md` or `docs/04-carrier.md`.
    `check.py` compares `design.py` with docs/02 and fails on drift.
-3. Run `just carrier`. It stops at the first failed gate.
+3. Run `just carrier` (all variants) or `just carrier-one <2|4> <0|180>` (one variant).
+   It stops at the first failed gate. Routing takes minutes.
 4. Look at the result before you report: `kicad-cli pcb render --side bottom|top`, or ask
    the maintainer to open the project (KiCad GUI, Alt+3 for 3D).
 
@@ -24,9 +25,12 @@ and positions. Requirements and hardware sources: `docs/04-carrier.md`.
 - Netlist exported by `kicad-cli` = `design.py`, net by net.
 - Placement asserts: EVM header pins on the BBB grid (SRM fig. 70), ETH pins on the
   Waveshare drawing; only chip R/C under the ETH.
-- Freerouting: zero unrouted connections.
-- DRC: no error, no warning, no unrouted item, no schematic parity problem.
-- JLC DFM (`dfm.py`): track, drill, PTH annular ring.
+- Freerouting: zero unrouted connections in KiCad's own connectivity after import (Freerouting's
+  own "complete" can still import with gaps).
+- DRC: no error, no warning, no unrouted item, no schematic parity problem. DRC also reads
+  `<variant>/carrier.kicad_dru`: the vendored kicad-druid JLCPCB rules (`jlc/drc/`) plus
+  `rules.PROJECT_DRU` (JLC recommended values).
+- JLC DFM (`dfm.py`): track, drill, PTH annular ring, silkscreen line width.
 
 ## Triage rules
 - Never add a DRC exclusion or lower a rule only to pass a gate. If a rule is wrong, change it

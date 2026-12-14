@@ -45,7 +45,6 @@ class Pick:
 
 # (value, footprint) -> part. Chosen 2026-12-09 with jlcsearch; basic where JLC has one.
 PICKS: Dict[Tuple[str, str], Pick] = {
-    ("0", "Resistor_SMD:R_0603_1608Metric"): Pick("C21189", "0603WAF0000T5E", "0603"),
     ("5.1k", "Resistor_SMD:R_0603_1608Metric"): Pick("C23186", "0603WAF5101T5E", "0603"),
     ("100k", "Resistor_SMD:R_0603_1608Metric"): Pick("C25803", "0603WAF1003T5E", "0603"),
     ("100", "Resistor_SMD:R_0603_1608Metric"): Pick("C22775", "0603WAF1000T5E", "0603"),
@@ -75,7 +74,8 @@ ROTATION_OFFSET: Dict[str, int] = {"D_SMA": 180, "D_SMB": 180}
 # JLCPCB standard PCB limits (jlcpcb.com/capabilities/pcb-capabilities, as recorded in
 # kicad-mcp-pro dfm_profiles/jlcpcb_standard.json). Used by pcb DFM checks.
 DFM = {"min_track_mm": 0.127, "min_clearance_mm": 0.127, "min_drill_mm": 0.3,
-       "min_pth_annular_ring_mm": 0.18, "copper_to_edge_mm": 0.3}
+       "min_pth_annular_ring_mm": 0.18, "copper_to_edge_mm": 0.3,
+       "min_silk_line_mm": 0.15}  # silk: jlcpcb.com/capabilities "Minimum Line Width"
 
 
 class JlcError(RuntimeError):

@@ -8,7 +8,7 @@ docs/02-eth-proto-pinmap.md, so a pin change must go to that document first.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
 GND = "GND"
@@ -75,18 +75,13 @@ ETH_NAMES: Dict[int, str] = {
 }
 
 
-def esp_net(v: Video) -> str:
-    """Net between the ETH pin and its series resistor."""
-    return f"{v.signal}_E"
-
-
 def eth_nets() -> Dict[str, Optional[str]]:
     """ETH header pin -> net. None means not connected (docs/04-carrier.md §4.1)."""
     nets: Dict[str, Optional[str]] = {}
     for pin, name in ETH_NAMES.items():
         nets[str(pin)] = GND if name == "GND" else None
     for v in VIDEO:
-        nets[str(v.eth_pin)] = esp_net(v)
+        nets[str(v.eth_pin)] = v.signal  # straight to EVM P1, no series resistor (rev A)
     nets.update({
         "15": "PROJ_ON_EXT",
         "16": "SCL",
@@ -173,7 +168,7 @@ FP_C0603 = "Capacitor_SMD:C_0603_1608Metric"
 FP_C0805 = "Capacitor_SMD:C_0805_2012Metric"
 FP_C1206 = "Capacitor_SMD:C_1206_3216Metric"
 FP_SOCKET_2X23 = "carrier:BBB_Socket_2x23"
-FP_TP = "TestPoint:TestPoint_Pad_D1.5mm"
+FP_TP = "carrier:TestPoint_D1.5"
 FP_HOLE_M25 = "carrier:EVM_Standoff_M2.5"
 
 # BeagleBone Black SRM fig. 70, inches -> mm (docs/04-carrier.md §2.1).
@@ -193,19 +188,6 @@ def _two(ref: str, lib: str, value: str, fp: str, a: str, b: str, sch: Tuple[flo
     return Part(ref, lib, value, fp, {"1": a, "2": b}, sch, place, note)
 
 
-def eth_pad(pin: int) -> Tuple[float, float]:
-    """Cape position of ETH header pin `pin` (ETH on the bottom, USB-C end at +X).
-
-    The footprint is the ETH top view; on the bottom side its rows swap (Y mirror). The same
-    transform is asserted in pcb.py after placement.
-    """
-    if 1 <= pin <= 20:
-        return (ETH_CENTRE[0] + 34.33 - 2.54 * (pin - 1), ETH_CENTRE[1] - 8.89)
-    if 21 <= pin <= 40:
-        return (ETH_CENTRE[0] - 13.93 + 2.54 * (pin - 21), ETH_CENTRE[1] + 8.89)
-    raise ValueError(f"ETH pin {pin} is outside 1..40")
-
-
 XH2 = "Connector_JST:JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical"
 
 
@@ -214,9 +196,8 @@ def parts() -> List[Part]:
 
     Top side: the EVM sockets and standoffs only. Bottom side: the ETH, all connectors and
     every SMD part, so JLCPCB assembles one side. Band A between P2 and the ETH (y 6..16):
-    power. Band B between the ETH and P1 (y 39..48): peripheral connectors. The series
-    resistors sit under the ETH, in the ~11 mm gap between the boards (pcb.py checks that
-    only low passives go there). Placement is a draft.
+    power. Band B between the ETH and P1 (y 39..48): peripheral connectors. Video lines go
+    straight from the ETH pads to P1 (no series resistors). Placement is a draft.
     """
     bottom = True
     out: List[Part] = [
@@ -249,7 +230,7 @@ def parts() -> List[Part]:
         _two("C1", "Device:C", "22u 25V", FP_C1206, V5, GND, (180, 200),
              Place(48.5, 11.5, 90, bottom)),
         _two("C2", "Device:C", "22u 25V", FP_C1206, V5, GND, (200, 200),
-             Place(52, 11.5, 90, bottom)),
+             Place(52.5, 11.5, 90, bottom)),
         _two("C3", "Device:C", "10u", FP_C0805, V5, GND, (215, 200), Place(65, 11.5, 90, bottom)),
         _two("J7", "Connector_Generic:Conn_01x02", "EVM 5V (J3)", XH2, V5, GND, (230, 200),
              Place(69.5, 12.3, 0, bottom), "TODO(hw): J3 connector type on the EVM"),
@@ -278,27 +259,22 @@ def parts() -> List[Part]:
              "Connector_PinHeader_2.54mm:PinHeader_1x03_P2.54mm_Vertical",
              {"1": "USB_DN", "2": "USB_DP", "3": GND}, (410, 200), Place(48, 43, 90, bottom)),
         _two("R3", "Device:R", "100k", FP_R0603, "PROJ_ON_EXT", GND, (290, 240),
-             Place(57, 43.5, 0, bottom), "Projector off until firmware sets PROJ_ON_EXT"),
+             Place(56.8, 43.5, 90, bottom), "Projector off until firmware sets PROJ_ON_EXT"),
         # VINTF decoupling next to P2.3, between the P2 tails and band A.
         _two("C4", "Device:C", "10u", FP_C0805, V3, GND, (250, 240),
              Place(P2_PIN1[0] + 2.54, 7.4, 0, bottom), "Near P2.3 VINTF"),
         _two("C5", "Device:C", "100n", FP_C0603, V3, GND, (265, 240),
              Place(P2_PIN1[0] + 6, 7.4, 0, bottom)),
     ]
-    # Series resistors under the ETH, next to their ETH pad (source termination).
-    for i, v in enumerate(VIDEO):
-        px, py = eth_pad(v.eth_pin)
-        y = py + 3.3 if v.eth_pin <= 20 else py - 3.3
-        r = _two(f"R{10 + i}", "Device:R", "0", FP_R0603, esp_net(v), v.signal,
-                 (40 + 15 * i, 165), Place(px, y, 90, bottom),
-                 "Series R, 22-33R if edges ring (docs/04-carrier.md §4.2)")
-        out.append(replace(r, silk_ref=False))
+    # Test points: 6 x 2 at 4.1 mm pitch, so the 1.0 mm references (JLC minimum) do not touch.
+    # Rows 39.8 / 43.6: clear of the ETH socket silk below and the H4 standoff hole above.
     tps = [("5V_SW", "TP1"), (V5, "TP2"), ("VSYS", "TP3"), (V3, "TP4"), (GND, "TP5"),
            (GND, "TP6"), ("SDA", "TP7"), ("SCL", "TP8"), ("PCLK", "TP9"), ("VSYNC", "TP10"),
            ("PROJ_ON_EXT", "TP11"), ("INIT_DONE", "TP12")]
     for i, (net, ref) in enumerate(tps):
         out.append(Part(ref, "Connector:TestPoint", net, FP_TP, {"1": net}, (40 + 15 * i, 290),
-                        Place(60 + 3.3 * (i % 6), 41 + 3.5 * (i // 6), 0, bottom), in_bom=False))
+                        Place(59.3 + 4.1 * (i % 6), 39.8 + 3.8 * (i // 6), 0, bottom),
+                        in_bom=False))
     for i, (hx, hy) in enumerate(EVM_HOLES):
         out.append(Part(f"H{i + 1}", "Mechanical:MountingHole", "EVM M2.5", FP_HOLE_M25, {},
                         (250 + 15 * i, 290), Place(hx * INCH, hy * INCH), in_bom=False))

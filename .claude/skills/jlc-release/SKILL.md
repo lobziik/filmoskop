@@ -5,8 +5,9 @@ description: Prepare or check a JLCPCB order package (Gerbers, drill, BOM, CPL) 
 
 # JLC release
 
-`just carrier` writes the package into `hardware/carrier/build/jlc/` after all gates pass:
-- `carrier-gerbers.zip`: copper (4 layers), mask, paste, silkscreen, edge, Excellon drill;
+`just carrier` writes one package per variant into `hardware/carrier/<N>layer-eth<rot>/build/jlc/`
+after all gates pass. Ask which variant the order is for:
+- `carrier-<N>layer-gerbers.zip`: copper, mask, paste, silkscreen, edge, Excellon drill;
 - `carrier-bom-jlc.csv`: Comment, Designator, Footprint, LCSC (SMT parts only);
 - `carrier-cpl-jlc.csv`: Designator, Mid X, Mid Y, Layer, Rotation (origin: lower left board
   corner; rotation offsets from `jlc.ROTATION_OFFSET`).

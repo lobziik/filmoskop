@@ -4,12 +4,14 @@ The board that holds the DLPDLCR2000EVM on top and the Waveshare ESP32-P4-ETH be
 Requirements and sources: `docs/04-carrier.md`.
 
 ## Files
-- `carrier.kicad_sch`, `carrier.kicad_pcb`, `carrier.kicad_pro`: the KiCad project.
+- `<N>layer-eth<rot>/`: four KiCad projects from the same schematic (`carrier.kicad_pro`):
+  2 or 4 copper layers; ETH USB-C end at the right edge (`eth0`) or at the left edge (`eth180`).
+  2 layers: F.Cu/B.Cu with GND pours. 4 layers: In1 is a GND plane, fewer layer changes.
 - `lib/carrier.kicad_sym`: EVM P1, EVM P2 and ETH header symbols with pin names.
 - `lib/carrier.pretty/`: `BBB_Socket_2x23` (BeagleBone P8/P9 numbering), `ESP32-P4-ETH_Socket`
   (two 1x20 sockets and 4 M2 holes), `EVM_Standoff_M2.5`.
 - `gen/`: the generator. `design.py` holds every part, net and position.
-- `build/` (ignored): ERC and DRC reports, the exported netlist.
+- `<variant>/build/` (ignored): reports, netlist, routing logs, the JLC order package.
 
 ## Regenerate
 ```sh
@@ -28,13 +30,13 @@ The routing step needs Java 21+ and Freerouting (`just bootstrap` downloads it).
 
 ## State
 - Schematic: complete for rev A, ERC clean.
-- Board: routed by Freerouting, DRC clean (no errors, no warnings), matches the schematic.
-  Layers: F.Cu / In1 GND plane / In2 signals / B.Cu, GND pours on F.Cu and B.Cu. Every SMD
-  GND pad has a stitching via into In1. Power nets 1 mm, +3V3 0.5 mm, signals 0.2 mm
-  (`gen/rules.py`).
+- Boards: routed by Freerouting, each attempt checked with KiCad's own connectivity; DRC
+  clean (no errors, no warnings) with the JLC rules (`jlc/drc/`, written into
+  `<variant>/carrier.kicad_dru`), matches the schematic. Power nets 1 mm, +3V3 0.5 mm,
+  signals 0.15 mm, clearance 0.2 mm (`gen/rules.py`). 4-layer: every SMD GND pad has a stitching via into In1.
 - Placement is a draft: top side has only the EVM sockets; the ETH, connectors and every SMD
   part are on the bottom (one-side JLC assembly).
 - JLC: SMT parts have LCSC picks (`gen/jlc.py`), checked against `jlc/parts.json`
   (`just carrier-parts` refreshes it). JLC DFM check: `gen/dfm.py`.
-- Order package (candidate, needs human review): `build/jlc/` with Gerbers, drill, BOM, CPL.
+- Order package per variant (candidate, needs human review): `<variant>/build/jlc/`.
 - Agent skills for this board: `.claude/skills/carrier-pcb`, `jlc-parts`, `jlc-release`.

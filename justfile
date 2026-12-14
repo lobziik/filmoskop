@@ -79,9 +79,16 @@ erase:
 frames src dst:
     scripts/prepare_frames.sh {{src}} {{dst}}
 
-# Regenerate the carrier (hardware/carrier): schematic, board, routing, ERC, DRC, JLC DFM, fab files
+# Regenerate all four carrier variants (hardware/carrier/<N>layer-eth<rot>): board, routing, checks, fab files
 carrier:
-    python3 hardware/carrier/gen/generate.py
+    just carrier-one 2 0
+    just carrier-one 2 180
+    just carrier-one 4 0
+    just carrier-one 4 180
+
+# Regenerate one carrier variant: copper layers (2|4), ETH rotation (0: USB-C right, 180: USB-C left)
+carrier-one layers rot:
+    python3 hardware/carrier/gen/generate.py --layers {{layers}} --eth-rot {{rot}}
 
 # Refresh the JLC part data snapshot (hardware/carrier/jlc/parts.json). Needs network
 carrier-parts:

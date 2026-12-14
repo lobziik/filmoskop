@@ -3,12 +3,13 @@
 Why: the board is connector-to-connector wiring; an autorouter with fixed rules gives a
 repeatable result that DRC can check, and a human can refine it later in KiCad.
 
-How: called by generate.py as `<kicad python> -I route.py <project dir> <freerouting jar>`.
+How: called by generate.py as `<kicad python> -I route.py <project dir> <freerouting jar> <2|4>`.
 Steps:
-1. GND stitching: every SMD GND pad gets a short stub and a via into the In1 GND plane.
-2. Export Specctra DSN; mark In1.Cu as a power plane so Freerouting keeps it free of traces.
-3. Run Freerouting in batch mode (no GUI, no API server, no analytics).
-4. Import the session, add GND pours on F.Cu and B.Cu, fill all zones, save.
+1. 4 layers only: every SMD GND pad gets a short stub and a via into the In1 GND plane.
+2. Export Specctra DSN; with 4 layers mark In1.Cu as a power plane (no traces there).
+3. Run Freerouting in batch mode (no GUI, no API server, no analytics); import each attempt
+   and accept it only if KiCad sees no unconnected item.
+4. Add GND pours on F.Cu and B.Cu, fill all zones, save.
 """
 
 from __future__ import annotations
@@ -29,7 +30,7 @@ GND = f"/{design.GND}"
 VIA_D = 0.6
 VIA_DRILL = 0.3
 STUB_W = 0.4
-CLEAR = 0.25  # extra margin over the 0.15 mm rule for stitching vias
+CLEAR = 0.25  # extra margin over the 0.2 mm clearance (rules.py) for stitching vias
 EDGE = 0.6
 FREEROUTING_FLAGS = ["--gui.enabled=false", "--api_server.enabled=false",
                      "--usage_and_diagnostic_data.disable_analytics=true",
@@ -145,10 +146,12 @@ def gnd_pour(board: pcbnew.BOARD, layer: int) -> None:
     board.Add(zone)
 
 
-def export_dsn(board: pcbnew.BOARD, dsn: Path) -> None:
-    """Writes the DSN and turns In1.Cu into a power plane layer."""
+def export_dsn(board: pcbnew.BOARD, dsn: Path, plane: bool) -> None:
+    """Writes the DSN. With a 4-layer board, turns In1.Cu into a power plane layer."""
     if not pcbnew.ExportSpecctraDSN(board, str(dsn)):
         raise RouteError("Specctra DSN export failed")
+    if not plane:
+        return
     text = dsn.read_text(encoding="utf-8")
     old = "(layer In1.Cu\n      (type signal)"
     if text.count(old) != 1:
@@ -156,7 +159,10 @@ def export_dsn(board: pcbnew.BOARD, dsn: Path) -> None:
     dsn.write_text(text.replace(old, "(layer In1.Cu\n      (type power)"), encoding="utf-8")
 
 
-THREAD_ATTEMPTS = (4, 8, 1)  # the thread count changes the routing order; take the first full route
+THREAD_ATTEMPTS = (4, 8, 1)  # the thread count changes the routing order
+# Freerouting via cost (its default is 50). Higher = fewer layer changes. On 4 layers the
+# maintainer asked for fewer jumps; on 2 layers vias are the only way to cross, keep default.
+VIA_COSTS = {2: 50, 4: 200}
 
 
 def _incomplete(log: Path) -> int:
@@ -168,24 +174,58 @@ def _incomplete(log: Path) -> int:
     return int(text.rsplit(marker, 1)[1].split()[0].rstrip(","))
 
 
-def freeroute(jar: Path, dsn: Path, ses: Path) -> None:
-    """Runs Freerouting until one attempt routes everything. Raises if none does."""
+def _clear_routes(board: pcbnew.BOARD) -> None:
+    """Deletes every unlocked track and via (an earlier routing attempt)."""
+    for item in [t for t in board.GetTracks() if not t.IsLocked()]:
+        board.Delete(item)
+
+
+def _unconnected(board: pcbnew.BOARD) -> int:
+    """Unrouted connections as KiCad counts them (pours are not filled yet)."""
+    board.BuildConnectivity()
+    return int(board.GetConnectivity().GetUnconnectedCount(True))
+
+
+ROUNDS = 3  # Freerouting passes per attempt; each pass starts from the routes already in KiCad
+
+
+def _run_freerouting(jar: Path, dsn: Path, ses: Path, threads: int, layers: int, tag: str) -> int:
+    """One Freerouting run. Returns its own unrouted count. Raises if it fails to run."""
+    log = dsn.with_name(f"freerouting-{tag}.log")
+    ses.unlink(missing_ok=True)
+    cmd = ["java", "-jar", str(jar), "-de", str(dsn), "-do", str(ses), "-mp", "100",
+           "-mt", str(threads), f"--router.via_costs={VIA_COSTS[layers]}", *FREEROUTING_FLAGS]
+    with log.open("w", encoding="utf-8") as out:
+        res = subprocess.run(cmd, stdout=out, stderr=subprocess.STDOUT, check=False)
+    if res.returncode != 0 or not ses.exists():
+        raise RouteError(f"Freerouting failed ({res.returncode}), see {log}")
+    return _incomplete(log)
+
+
+def freeroute(board: pcbnew.BOARD, jar: Path, dsn: Path, ses: Path, layers: int,
+              plane: bool) -> str:
+    """Routes until KiCad's own connectivity shows no gap. Returns a short description.
+
+    Freerouting's own "complete" is not enough: its session can import with gaps (seen
+    2026-12-09 on the 2-layer board). So each round is imported and checked; a later round
+    starts from the routes already on the board and fills the gaps. An attempt that still has
+    gaps after ROUNDS is removed before the next thread count. Raises if no attempt is complete.
+    """
     results: List[str] = []
     for threads in THREAD_ATTEMPTS:
-        log = dsn.with_name(f"freerouting-mt{threads}.log")
-        ses.unlink(missing_ok=True)
-        cmd = ["java", "-jar", str(jar), "-de", str(dsn), "-do", str(ses), "-mp", "100",
-               "-mt", str(threads), *FREEROUTING_FLAGS]
-        with log.open("w", encoding="utf-8") as out:
-            res = subprocess.run(cmd, stdout=out, stderr=subprocess.STDOUT, check=False)
-        if res.returncode != 0 or not ses.exists():
-            raise RouteError(f"Freerouting failed ({res.returncode}), see {log}")
-        left = _incomplete(log)
-        if left == 0:
-            print(f"Freerouting: complete with {threads} threads")
-            return
-        results.append(f"{threads} threads: {left} unrouted ({log})")
-    raise RouteError("Freerouting left connections unrouted in every attempt:\n" + "\n".join(results))
+        for rnd in range(1, ROUNDS + 1):
+            export_dsn(board, dsn, plane)
+            left = _run_freerouting(jar, dsn, ses, threads, layers, f"mt{threads}-r{rnd}")
+            if not pcbnew.ImportSpecctraSES(board, str(ses)):
+                raise RouteError(f"Specctra SES import failed ({ses})")
+            remove_dangling(board)
+            gaps = _unconnected(board)
+            if gaps == 0:
+                return f"{threads} threads, round {rnd}"
+            results.append(f"{threads} threads round {rnd}: Freerouting {left} unrouted, "
+                           f"KiCad {gaps} unconnected")
+        _clear_routes(board)
+    raise RouteError("no complete routing in any attempt:\n" + "\n".join(results))
 
 
 def remove_dangling(board: pcbnew.BOARD) -> int:
@@ -209,38 +249,36 @@ def remove_dangling(board: pcbnew.BOARD) -> int:
         if not doomed:
             return removed
         for item in doomed:
-            board.Remove(item)
+            # Delete, not Remove: Remove leaves a dangling SWIG owner and breaks GetTracks().
+            board.Delete(item)
         removed += len(doomed)
 
 
-def route(project: Path, jar: Path) -> None:
+def route(project: Path, jar: Path, layers: int) -> None:
     """Routes the board in place."""
     pcb = project / "carrier.kicad_pcb"
     build = project / "build"
     board = pcbnew.LoadBoard(str(pcb))
-    vias = stitch_gnd(board)
+    plane = layers == 4
+    vias = stitch_gnd(board) if plane else 0
     dsn, ses = build / "carrier.dsn", build / "carrier.ses"
-    export_dsn(board, dsn)
-    freeroute(jar, dsn, ses)
-    if not pcbnew.ImportSpecctraSES(board, str(ses)):
-        raise RouteError("Specctra SES import failed")
-    removed = remove_dangling(board)
+    how = freeroute(board, jar, dsn, ses, layers, plane)
     gnd_pour(board, pcbnew.F_Cu)
     gnd_pour(board, pcbnew.B_Cu)
     board.BuildConnectivity()
     pcbnew.ZONE_FILLER(board).Fill(board.Zones())
     if not pcbnew.SaveBoard(str(pcb), board):
         raise RouteError(f"cannot save {pcb}")
-    print(f"routed: {vias} GND stitching vias, {len(board.GetTracks())} track and via items, "
-          f"{removed} dangling leftovers removed")
+    routed_vias = sum(1 for t in board.GetTracks() if t.Type() == pcbnew.PCB_VIA_T) - vias
+    print(f"routed ({how}): {routed_vias} signal vias, {vias} GND stitching vias")
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 3:
-        print("usage: route.py <project dir> <freerouting jar>", file=sys.stderr)
+    if len(sys.argv) != 4 or sys.argv[3] not in ("2", "4"):
+        print("usage: route.py <project dir> <freerouting jar> <2|4>", file=sys.stderr)
         sys.exit(2)
     try:
-        route(Path(sys.argv[1]), Path(sys.argv[2]))
+        route(Path(sys.argv[1]), Path(sys.argv[2]), int(sys.argv[3]))
     except RouteError as err:
         print(f"error: {err}", file=sys.stderr)
         sys.exit(1)

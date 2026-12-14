@@ -4,7 +4,7 @@ Why: footprints placed by the API keep KiCad's own geometry, and every pad posit
 mechanics depend on is checked after placement (EVM headers, ETH header). Nets come from the
 netlist that `kicad-cli` exported from the schematic, so the board cannot drift from it.
 
-How: called by generate.py as `<kicad python> -I pcb.py <project dir> <netlist>`.
+How: called by generate.py as `<kicad python> -I pcb.py <project dir> <netlist> <2|4>`.
 """
 
 from __future__ import annotations
@@ -58,7 +58,7 @@ def read_pin_nets(net_file: Path) -> Dict[str, Dict[str, str]]:
 def load_footprint(fpid: str, project: Path) -> pcbnew.FOOTPRINT:
     """Loads `Lib:Name` from the KiCad library or the project library."""
     lib, name = fpid.split(":")
-    path = project / "lib" / "carrier.pretty" if lib == "carrier" else KICAD_FP / f"{lib}.pretty"
+    path = project.parent / "lib" / "carrier.pretty" if lib == "carrier" else KICAD_FP / f"{lib}.pretty"
     fp = pcbnew.FootprintLoad(str(path), name)
     if fp is None:
         raise BoardError(f"footprint {fpid} not found in {path}")
@@ -99,14 +99,29 @@ def place_header(fp: pcbnew.FOOTPRINT, pin1: Tuple[float, float]) -> None:
             raise BoardError(f"{fp.GetReference()} pin {n} at {pad_at(fp, n)}, expected {xy}")
 
 
-def place_eth(fp: pcbnew.FOOTPRINT, centre: Tuple[float, float]) -> None:
-    """Puts the ETH socket on the bottom side: the ETH hangs upside down, USB-C end at +X."""
+ETH_ROTATIONS = (0, 180)
+
+
+def place_eth(fp: pcbnew.FOOTPRINT, centre: Tuple[float, float], rot: int) -> None:
+    """Puts the ETH socket on the bottom side: the ETH hangs upside down.
+
+    `rot` 0: USB-C end at +X, pin 1 row on the P2 side. 180: USB-C end at -X, pin 1 row on
+    the P1 side. Other angles do not fit: the ETH is 78 mm long, the board 54.6 mm high.
+    """
+    if rot not in ETH_ROTATIONS:
+        raise BoardError(f"ETH rotation {rot} is not in {ETH_ROTATIONS}")
     c = to_page(*centre)
     fp.SetPosition(vec(*c))
     fp.Flip(vec(*c), pcbnew.FLIP_DIRECTION_TOP_BOTTOM)
+    ref_at = fp.Reference().GetPosition()
+    fp.Rotate(vec(*c), pcbnew.EDA_ANGLE(float(rot), pcbnew.DEGREES_T))
+    # Keep the reference on the band A side for both rotations: band B is full.
+    fp.Reference().SetPosition(ref_at)
+    fp.Reference().SetTextAngleDegrees(0)
+    sign = 1 if rot == 0 else -1
     for pin in (1, 20, 21, 40):
         lx, ly = eth_pin_xy(pin)
-        want = (c[0] + lx, c[1] - ly)
+        want = (c[0] + sign * lx, c[1] - sign * ly)
         if not near(pad_at(fp, str(pin)), want):
             raise BoardError(f"ETH pin {pin} at {pad_at(fp, str(pin))}, expected {want}")
 
@@ -134,6 +149,30 @@ def under_eth(board: pcbnew.BOARD) -> List[str]:
     return found
 
 
+# JLC silkscreen floor (jlcpcb.com/capabilities/pcb-capabilities): text 1.0 mm high,
+# lines 0.15 mm. KiCad library footprints draw silk with 0.12 mm.
+SILK_TEXT = 1.0
+SILK_W = 0.15
+SILK_LAYERS = (pcbnew.F_SilkS, pcbnew.B_SilkS)
+
+
+def silk_to_jlc(fp: pcbnew.FOOTPRINT) -> None:
+    """Brings the silkscreen of a footprint up to the JLC floor. Call before the flip.
+
+    Widens silk lines to SILK_W and sets silk text to SILK_TEXT / SILK_W. Pad-to-silk
+    clearance (0.15 mm) is a DRC rule; fix a failure in the footprint or the placement.
+    """
+    for text in [fp.Reference(), fp.Value()] + [t for t in fp.GraphicalItems()
+                                                if isinstance(t, pcbnew.PCB_TEXT)]:
+        if text.GetLayer() in SILK_LAYERS:
+            text.SetTextSize(pcbnew.VECTOR2I(pcbnew.FromMM(SILK_TEXT), pcbnew.FromMM(SILK_TEXT)))
+            text.SetTextThickness(pcbnew.FromMM(SILK_W))
+    for item in fp.GraphicalItems():
+        if (isinstance(item, pcbnew.PCB_SHAPE) and item.GetLayer() in SILK_LAYERS
+                and pcbnew.ToMM(item.GetWidth()) < SILK_W):
+            item.SetWidth(pcbnew.FromMM(SILK_W))
+
+
 def outline(board: pcbnew.BOARD) -> None:
     """Board edge: the BBB cape rectangle."""
     pts = [to_page(0, 0), to_page(design.BOARD_W, 0), to_page(design.BOARD_W, design.BOARD_H),
@@ -146,6 +185,36 @@ def outline(board: pcbnew.BOARD) -> None:
         seg.SetLayer(pcbnew.Edge_Cuts)
         seg.SetWidth(pcbnew.FromMM(0.1))
         board.Add(seg)
+
+
+EDGE_KEEPOUT = 0.35  # mm: Freerouting ignores KiCad's copper-to-edge rule (0.3 mm, rules.py)
+
+
+def edge_keepout(board: pcbnew.BOARD, layers: int) -> None:
+    """Track and via keepout strips along the four board edges, on all copper layers.
+
+    Freerouting reads rule areas from the DSN, so it keeps routes off the edge.
+    """
+    w, h, k = design.BOARD_W, design.BOARD_H, EDGE_KEEPOUT
+    strips = ((0, 0, w, k), (0, h - k, w, h), (0, 0, k, h), (w - k, 0, w, h))
+    lset = pcbnew.LSET()
+    for layer in (pcbnew.F_Cu, pcbnew.B_Cu, pcbnew.In1_Cu, pcbnew.In2_Cu)[:layers]:
+        lset.AddLayer(layer)
+    for x0, y0, x1, y1 in strips:
+        zone = pcbnew.ZONE(board)
+        zone.SetIsRuleArea(True)
+        zone.SetLayerSet(lset)
+        zone.SetDoNotAllowTracks(True)
+        zone.SetDoNotAllowVias(True)
+        zone.SetDoNotAllowPads(False)
+        zone.SetDoNotAllowFootprints(False)
+        zone.SetDoNotAllowZoneFills(False)
+        poly = zone.Outline()
+        poly.NewOutline()
+        for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1)):
+            px, py = to_page(x, y)
+            poly.Append(pcbnew.FromMM(px), pcbnew.FromMM(py))
+        board.Add(zone)
 
 
 def gnd_zone(board: pcbnew.BOARD, net: pcbnew.NETINFO_ITEM, layer: int) -> None:
@@ -163,11 +232,11 @@ def gnd_zone(board: pcbnew.BOARD, net: pcbnew.NETINFO_ITEM, layer: int) -> None:
     board.Add(zone)
 
 
-def build(project: Path, net_file: Path) -> None:
+def build(project: Path, net_file: Path, layers: int, eth_rot: int) -> None:
     """Builds and saves the board."""
     pin_nets = read_pin_nets(net_file)
     board = pcbnew.CreateEmptyBoard()
-    board.SetCopperLayerCount(4)
+    board.SetCopperLayerCount(layers)
     nets: Dict[str, pcbnew.NETINFO_ITEM] = {}
     for name in sorted({n for pins in pin_nets.values() for n in pins.values()}):
         item = pcbnew.NETINFO_ITEM(board, name)
@@ -186,14 +255,17 @@ def build(project: Path, net_file: Path) -> None:
         if not part.silk_ref or part.ref in DENSE_REFS:
             # Set before the flip: flipping a bottom part moves F.Fab to B.Fab.
             fp.Reference().SetLayer(pcbnew.F_Fab)
-        if part.ref.startswith("TP"):
-            fp.Reference().SetTextSize(pcbnew.VECTOR2I(pcbnew.FromMM(0.8), pcbnew.FromMM(0.8)))
-            fp.Reference().SetTextThickness(pcbnew.FromMM(0.12))
+        silk_to_jlc(fp)
         board.Add(fp)
         if part.ref in ("J1", "J2"):
             place_header(fp, (part.place.x, part.place.y))
+            if part.ref == "J1":
+                # The P1 even row is 0.1 inch from the board edge: put the reference on the
+                # inner side, under the odd row.
+                x, y = to_page(part.place.x + 11 * 2.54, part.place.y - 2.54)
+                fp.Reference().SetPosition(vec(x, y))
         elif part.ref == "J3":
-            place_eth(fp, (part.place.x, part.place.y))
+            place_eth(fp, (part.place.x, part.place.y), eth_rot)
         else:
             fp.SetPosition(vec(*to_page(part.place.x, part.place.y)))
             fp.SetOrientationDegrees(part.place.rot)
@@ -213,9 +285,11 @@ def build(project: Path, net_file: Path) -> None:
     if problems:
         raise BoardError("\n".join(problems))
     outline(board)
+    edge_keepout(board, layers)
     # Drill/place origin at the lower left board corner: CPL and drill coordinates start there.
     board.GetDesignSettings().SetAuxOrigin(vec(*to_page(0, 0)))
-    gnd_zone(board, nets[f"/{design.GND}"], pcbnew.In1_Cu)
+    if layers == 4:
+        gnd_zone(board, nets[f"/{design.GND}"], pcbnew.In1_Cu)
     board.BuildConnectivity()
     pcbnew.ZONE_FILLER(board).Fill(board.Zones())
     out = project / "carrier.kicad_pcb"
@@ -224,11 +298,11 @@ def build(project: Path, net_file: Path) -> None:
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 3:
-        print("usage: pcb.py <project dir> <netlist>", file=sys.stderr)
+    if len(sys.argv) != 5 or sys.argv[3] not in ("2", "4") or sys.argv[4] not in ("0", "180"):
+        print("usage: pcb.py <project dir> <netlist> <2|4> <0|180>", file=sys.stderr)
         sys.exit(2)
     try:
-        build(Path(sys.argv[1]), Path(sys.argv[2]))
+        build(Path(sys.argv[1]), Path(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4]))
     except BoardError as err:
         print(f"error: {err}", file=sys.stderr)
         sys.exit(1)

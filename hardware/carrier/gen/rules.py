@@ -1,9 +1,20 @@
-"""Design rules and net classes for the carrier, written into carrier.kicad_pro.
+"""Design rules and net classes for the carrier, written into carrier.kicad_pro and carrier.kicad_dru.
 
-GND is a plane on In1; its class only sets the short stubs from pads to plane vias.
+The same rules serve both variants (2 and 4 copper layers, see generate.py).
 
-The numbers are conservative for a JLCPCB 4-layer board, so they need no special options.
-Signal clearance 0.15 mm and copper-to-edge 0.3 mm are well above JLCPCB's 4-layer minimums.
+JLC rules: `../jlc/drc/` holds the kicad-druid JLCPCB rule files (MIT, see its README).
+`dru()` writes the file for the layer count plus `PROJECT_DRU`: JLC recommended values that
+are stricter than the minimums (jlcpcb.com/capabilities/pcb-capabilities, read 2026-12-14).
+DRC fails on any violation of both sets.
+
+Numbers: signal tracks 0.15 mm, clearance 0.2 mm on every class, copper-to-edge 0.3 mm.
+kicad-druid wants 0.2 mm from a track to a THT pad; one clearance for all items keeps
+Freerouting inside that rule, because Freerouting does not read custom rules.
+Two tracks pass between 2.54 mm THT pads of 1.5 mm (footprints.py):
+2 x 0.15 + 3 x 0.2 = 0.9 <= 1.04 mm gap. Track edge to the 1.0 mm hole is then 0.45 mm,
+above the JLC recommended 0.35 mm.
+Silkscreen: text 1.0 mm high, lines and strokes 0.15 mm (JLC "Minimum text height",
+"Minimum Line Width"). dfm.py checks the line width of silkscreen graphics.
 One thermal spoke is enough: every GND pad also reaches the In1 plane through its own via or
 plated hole.
 Format: KiCad 10 net settings, version 5. KiCad 10 drops version 4 classes when the GUI opens
@@ -15,6 +26,7 @@ outer-layer trace gives margin for that, with short lengths on this board.
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Dict, List, Union
 
 Json = Union[str, int, float, bool, None, List["Json"], Dict[str, "Json"]]
@@ -22,6 +34,29 @@ Json = Union[str, int, float, bool, None, List["Json"], Dict[str, "Json"]]
 POWER_NETS = ("/+5V", "/VBUS_IN", "/5V_SW", "/VSYS")
 GROUND = ("/GND",)
 SUPPLY_3V3 = ("/+3V3", "/IR_VS")
+
+CLEARANCE = 0.2  # mm, every net class (kicad-druid "JLCPCB: Pad to Trace")
+DRC_DIR = Path(__file__).resolve().parents[1] / "jlc" / "drc"
+UPSTREAM_DRU = {2: "JLCPCB-2L-1oz.kicad_dru", 4: "JLCPCB-4L-1oz.kicad_dru"}
+
+# Appended after the upstream rules. KiCad applies the last matching rule, so these values
+# must be equal to or stricter than the upstream ones.
+PROJECT_DRU = """
+# --- Filmoskop carrier: JLC recommended values (hardware/carrier/gen/rules.py) ---
+
+# JLC "PTH to Track": 0.35mm is recommended, minimum 0.28mm.
+(rule "Filmoskop: PTH to Trace (JLC recommended)"
+	(condition "A.Type == 'Pad' && A.Pad_Type == 'Through-hole' && A.isPlated() && B.Type == 'Track'")
+	(constraint hole_clearance (min 0.35mm))
+)
+
+# Upstream allows 0.2 mm from an NPTH hole to any copper; that overrides the board setup value.
+# Keep the board setup value (min_hole_clearance below), as labtroll/KiCad-DesignRules does.
+(rule "Filmoskop: NPTH to Copper"
+	(condition "A.Type == 'Pad' && A.Pad_Type == 'NPTH, mechanical' && B.Type != 'Pad'")
+	(constraint hole_clearance (min 0.25mm))
+)
+"""
 
 
 # Net class keys as KiCad 10.0.8 writes them (project saved by the GUI on 2026-12-09).
@@ -57,13 +92,13 @@ def project() -> Dict[str, Json]:
         "board": {
             "design_settings": {
                 "rules": {
-                    "max_error": 0.005, "min_clearance": 0.15, "min_connection": 0.0,
+                    "max_error": 0.005, "min_clearance": CLEARANCE, "min_connection": 0.0,
                     "min_copper_edge_clearance": 0.3, "min_hole_clearance": 0.25,
                     "min_hole_to_hole": 0.25, "min_microvia_diameter": 0.2,
                     "min_microvia_drill": 0.1, "min_resolved_spokes": 1,
-                    "min_silk_clearance": 0.0, "min_text_height": 0.8,
-                    "min_text_thickness": 0.08, "min_through_hole_diameter": 0.3,
-                    "min_track_width": 0.2, "min_via_annular_width": 0.1,
+                    "min_silk_clearance": 0.15, "min_text_height": 1.0,
+                    "min_text_thickness": 0.15, "min_through_hole_diameter": 0.3,
+                    "min_track_width": 0.15, "min_via_annular_width": 0.1,
                     "min_via_diameter": 0.5, "solder_mask_to_copper_clearance": 0.0,
                     "use_height_for_length_calcs": True,
                 },
@@ -71,10 +106,10 @@ def project() -> Dict[str, Json]:
         },
         "net_settings": {
             "classes": [
-                _netclass("Default", 0.2, 0.15, 0.6, 0.3, 2147483647),
-                _netclass("Power", 1.0, 0.2, 0.8, 0.4, 0),
-                _netclass("Supply3V3", 0.5, 0.15, 0.6, 0.3, 1),
-                _netclass("Ground", 0.5, 0.15, 0.6, 0.3, 2),
+                _netclass("Default", 0.15, CLEARANCE, 0.6, 0.3, 2147483647),
+                _netclass("Power", 1.0, CLEARANCE, 0.8, 0.4, 0),
+                _netclass("Supply3V3", 0.5, CLEARANCE, 0.6, 0.3, 1),
+                _netclass("Ground", 0.5, CLEARANCE, 0.6, 0.3, 2),
             ],
             "meta": {"version": 5},
             "net_colors": {},
@@ -82,3 +117,13 @@ def project() -> Dict[str, Json]:
             "netclass_patterns": patterns,
         },
     }
+
+
+def dru(layers: int) -> str:
+    """The carrier.kicad_dru text for `layers` copper layers: upstream JLC rules + PROJECT_DRU."""
+    if layers not in UPSTREAM_DRU:
+        raise ValueError(f"no JLC rule file for {layers} layers; have {sorted(UPSTREAM_DRU)}")
+    upstream = (DRC_DIR / UPSTREAM_DRU[layers]).read_text(encoding="utf-8")
+    if not upstream.startswith("(version 1)"):
+        raise ValueError(f"{UPSTREAM_DRU[layers]}: expected '(version 1)' at the start")
+    return upstream.rstrip("\n") + "\n" + PROJECT_DRU

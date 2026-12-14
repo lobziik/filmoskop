@@ -2,15 +2,6 @@
  "source": "https://jlcsearch.tscircuit.com/api/search",
  "fetched": "2026-12-09",
  "parts": {
-  "C21189": {
-   "mfr": "0603WAF0000T5E",
-   "package": "0603",
-   "is_basic": true,
-   "is_preferred": false,
-   "stock": null,
-   "price": 0.0022,
-   "description": "-55℃~+155℃ 0Ω 100mW 75V Thick Film Resistor ±1% 0603 Chip Resistor - Surface Mount ROHS"
-  },
   "C23186": {
    "mfr": "0603WAF5101T5E",
    "package": "0603",

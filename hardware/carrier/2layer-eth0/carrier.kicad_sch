@@ -6092,7 +6092,7 @@
 			)
 		)
 	)
-	(label "G7_E"
+	(label "G7"
 		(at 252.73 66.04 180)
 		(effects
 			(font
@@ -6102,7 +6102,7 @@
 		)
 		(uuid "edbdfef6-cf1f-5774-9aaa-04c5c2026d53")
 	)
-	(label "G6_E"
+	(label "G6"
 		(at 252.73 68.58 180)
 		(effects
 			(font
@@ -6122,7 +6122,7 @@
 		)
 		(uuid "cc5e9065-5878-523f-b628-ff42061aa658")
 	)
-	(label "G5_E"
+	(label "G5"
 		(at 252.73 73.66 180)
 		(effects
 			(font
@@ -6132,7 +6132,7 @@
 		)
 		(uuid "10003013-fafb-5c96-81ee-0dbd6879623d")
 	)
-	(label "G4_E"
+	(label "G4"
 		(at 252.73 76.2 180)
 		(effects
 			(font
@@ -6142,7 +6142,7 @@
 		)
 		(uuid "e3a370ba-fd76-528c-a097-24bf78f8203a")
 	)
-	(label "G3_E"
+	(label "G3"
 		(at 252.73 78.74 180)
 		(effects
 			(font
@@ -6152,7 +6152,7 @@
 		)
 		(uuid "cc56e888-45cf-5197-9eec-d63774e17aab")
 	)
-	(label "G2_E"
+	(label "G2"
 		(at 252.73 81.28 180)
 		(effects
 			(font
@@ -6172,7 +6172,7 @@
 		)
 		(uuid "ab6cf17c-a7ff-5a3e-a328-82c6e238fcfd")
 	)
-	(label "B7_E"
+	(label "B7"
 		(at 252.73 86.36 180)
 		(effects
 			(font
@@ -6182,7 +6182,7 @@
 		)
 		(uuid "0f61f1b0-466e-5339-957f-ebdc05990c6c")
 	)
-	(label "B6_E"
+	(label "B6"
 		(at 252.73 88.9 180)
 		(effects
 			(font
@@ -6192,7 +6192,7 @@
 		)
 		(uuid "37203a48-c9a1-5ce2-b2a0-2f1b3e9987cb")
 	)
-	(label "B5_E"
+	(label "B5"
 		(at 252.73 91.44 180)
 		(effects
 			(font
@@ -6202,7 +6202,7 @@
 		)
 		(uuid "9c0f8bbd-f735-5ef8-914e-f7d87821a4dc")
 	)
-	(label "B4_E"
+	(label "B4"
 		(at 252.73 93.98 180)
 		(effects
 			(font
@@ -6222,7 +6222,7 @@
 		)
 		(uuid "0182f9de-3eab-511c-b995-452f35163c85")
 	)
-	(label "B3_E"
+	(label "B3"
 		(at 252.73 99.06 180)
 		(effects
 			(font
@@ -6340,7 +6340,7 @@
 		)
 		(uuid "c5c7899b-188c-5be1-b4d2-7ede1a26328a")
 	)
-	(label "R3_E"
+	(label "R3"
 		(at 288.29 81.28 0)
 		(effects
 			(font
@@ -6360,7 +6360,7 @@
 		)
 		(uuid "4ba5e498-fdb4-5eee-a6a6-96c547d7fafc")
 	)
-	(label "R4_E"
+	(label "R4"
 		(at 288.29 86.36 0)
 		(effects
 			(font
@@ -6370,7 +6370,7 @@
 		)
 		(uuid "ba11c647-56a7-5ae4-8f74-e532f55bcd06")
 	)
-	(label "R5_E"
+	(label "R5"
 		(at 288.29 88.9 0)
 		(effects
 			(font
@@ -6384,7 +6384,7 @@
 		(at 288.29 91.44)
 		(uuid "10537a06-ac86-569a-b2de-a639ab1356d2")
 	)
-	(label "R6_E"
+	(label "R6"
 		(at 288.29 93.98 0)
 		(effects
 			(font
@@ -6404,7 +6404,7 @@
 		)
 		(uuid "b670bc9f-fbfa-5547-aa28-3e3d6c972f47")
 	)
-	(label "R7_E"
+	(label "R7"
 		(at 288.29 99.06 0)
 		(effects
 			(font
@@ -6414,7 +6414,7 @@
 		)
 		(uuid "ea19f8ae-41ab-5927-9d72-a81655ef98e5")
 	)
-	(label "PCLK_E"
+	(label "PCLK"
 		(at 288.29 101.6 0)
 		(effects
 			(font
@@ -6424,7 +6424,7 @@
 		)
 		(uuid "440ca646-d35e-5d1f-8098-ffeb2a6e19a3")
 	)
-	(label "HSYNC_E"
+	(label "HSYNC"
 		(at 288.29 104.14 0)
 		(effects
 			(font
@@ -6434,7 +6434,7 @@
 		)
 		(uuid "7cb861cf-fe3a-5c62-ace9-41a12a378007")
 	)
-	(label "VSYNC_E"
+	(label "VSYNC"
 		(at 288.29 106.68 0)
 		(effects
 			(font
@@ -8632,1659 +8632,6 @@
 		(uuid "31f9aa7e-2b75-5674-a8c6-16f028b921d2")
 	)
 	(symbol
-		(lib_id "Device:R")
-		(at 39.37 165.1 0)
-		(unit 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(dnp no)
-		(uuid "47d4f604-4890-5181-9a20-4604512d79c7")
-		(property "Reference" "R10"
-			(at 39.37 161.29 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "0"
-			(at 39.37 168.91 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
-			(at 39.37 165.1 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(property "Datasheet" ""
-			(at 39.37 165.1 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(property "Description" "Series R, 22-33R if edges ring (docs/04-carrier.md §4.2)"
-			(at 39.37 165.1 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(pin "1"
-			(uuid "db94c1f1-45e8-516d-85f1-8feec63715b3")
-		)
-		(pin "2"
-			(uuid "f266ec91-75b7-5b81-9873-969ea5a363f8")
-		)
-		(instances
-			(project "carrier"
-				(path "/2789fa05-9806-555a-b199-3c59c0bd0b92"
-					(reference "R10")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(label "B3_E"
-		(at 39.37 161.29 90)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left bottom)
-		)
-		(uuid "35e8436f-be03-5dbf-977d-be0acf2ce0d9")
-	)
-	(label "B3"
-		(at 39.37 168.91 270)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right bottom)
-		)
-		(uuid "2dd0d64e-534a-5ac7-a284-96b6c42bc7be")
-	)
-	(symbol
-		(lib_id "Device:R")
-		(at 54.61 165.1 0)
-		(unit 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(dnp no)
-		(uuid "efb256c3-5a6b-51c9-9e8e-e4be11375bb1")
-		(property "Reference" "R11"
-			(at 54.61 161.29 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "0"
-			(at 54.61 168.91 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
-			(at 54.61 165.1 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(property "Datasheet" ""
-			(at 54.61 165.1 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(property "Description" "Series R, 22-33R if edges ring (docs/04-carrier.md §4.2)"
-			(at 54.61 165.1 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(pin "1"
-			(uuid "c8529782-bbc3-521f-88b3-69a7e580ab61")
-		)
-		(pin "2"
-			(uuid "333f4b91-42c4-5e17-b142-206756e88a09")
-		)
-		(instances
-			(project "carrier"
-				(path "/2789fa05-9806-555a-b199-3c59c0bd0b92"
-					(reference "R11")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(label "B4_E"
-		(at 54.61 161.29 90)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left bottom)
-		)
-		(uuid "e25d9479-2424-5cd3-ba64-b3c411ebd158")
-	)
-	(label "B4"
-		(at 54.61 168.91 270)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right bottom)
-		)
-		(uuid "3f5ee038-e398-5446-80d0-c1797f533031")
-	)
-	(symbol
-		(lib_id "Device:R")
-		(at 69.85 165.1 0)
-		(unit 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(dnp no)
-		(uuid "57c3bfa6-7859-542b-afff-b21712d0a2f4")
-		(property "Reference" "R12"
-			(at 69.85 161.29 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "0"
-			(at 69.85 168.91 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
-			(at 69.85 165.1 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(property "Datasheet" ""
-			(at 69.85 165.1 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(property "Description" "Series R, 22-33R if edges ring (docs/04-carrier.md §4.2)"
-			(at 69.85 165.1 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(pin "1"
-			(uuid "d5440b67-2a8f-577f-a62c-8c4a8f0b7415")
-		)
-		(pin "2"
-			(uuid "51936c73-1a87-5837-9861-72fdae962bf4")
-		)
-		(instances
-			(project "carrier"
-				(path "/2789fa05-9806-555a-b199-3c59c0bd0b92"
-					(reference "R12")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(label "B5_E"
-		(at 69.85 161.29 90)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left bottom)
-		)
-		(uuid "1b6d87e1-8859-5211-833e-1c1937aff70a")
-	)
-	(label "B5"
-		(at 69.85 168.91 270)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right bottom)
-		)
-		(uuid "8042ed93-e1f3-59b4-a5dc-3bb733b8ab24")
-	)
-	(symbol
-		(lib_id "Device:R")
-		(at 85.09 165.1 0)
-		(unit 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(dnp no)
-		(uuid "52bead6f-c4fe-5401-a1b1-8641b05aae1a")
-		(property "Reference" "R13"
-			(at 85.09 161.29 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "0"
-			(at 85.09 168.91 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
-			(at 85.09 165.1 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(property "Datasheet" ""
-			(at 85.09 165.1 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(property "Description" "Series R, 22-33R if edges ring (docs/04-carrier.md §4.2)"
-			(at 85.09 165.1 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(pin "1"
-			(uuid "7e5fb6a2-e32e-519b-8b8c-a11314aaaaf9")
-		)
-		(pin "2"
-			(uuid "cea07741-1877-5309-a5b4-85471d146799")
-		)
-		(instances
-			(project "carrier"
-				(path "/2789fa05-9806-555a-b199-3c59c0bd0b92"
-					(reference "R13")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(label "B6_E"
-		(at 85.09 161.29 90)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left bottom)
-		)
-		(uuid "1f3dbb3d-4161-5cc3-ab86-0b34a582772b")
-	)
-	(label "B6"
-		(at 85.09 168.91 270)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right bottom)
-		)
-		(uuid "7bdf078d-4181-5628-a501-ce27138bfc2f")
-	)
-	(symbol
-		(lib_id "Device:R")
-		(at 100.33 165.1 0)
-		(unit 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(dnp no)
-		(uuid "f74af827-e22f-5e33-835c-21b95fd36ac1")
-		(property "Reference" "R14"
-			(at 100.33 161.29 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "0"
-			(at 100.33 168.91 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
-			(at 100.33 165.1 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(property "Datasheet" ""
-			(at 100.33 165.1 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(property "Description" "Series R, 22-33R if edges ring (docs/04-carrier.md §4.2)"
-			(at 100.33 165.1 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(pin "1"
-			(uuid "d5ba6bdd-b9a0-55e3-bdc9-64118bb9d893")
-		)
-		(pin "2"
-			(uuid "a684f85d-8df2-51c0-a1a7-0610e38f4550")
-		)
-		(instances
-			(project "carrier"
-				(path "/2789fa05-9806-555a-b199-3c59c0bd0b92"
-					(reference "R14")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(label "B7_E"
-		(at 100.33 161.29 90)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left bottom)
-		)
-		(uuid "9c20552e-75ba-5cfa-bc43-4d6590034186")
-	)
-	(label "B7"
-		(at 100.33 168.91 270)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right bottom)
-		)
-		(uuid "9823f19c-bfb9-5097-880a-7dcca15965fc")
-	)
-	(symbol
-		(lib_id "Device:R")
-		(at 115.57 165.1 0)
-		(unit 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(dnp no)
-		(uuid "62ace964-2a2b-5781-a56f-5afbbc64d98d")
-		(property "Reference" "R15"
-			(at 115.57 161.29 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "0"
-			(at 115.57 168.91 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
-			(at 115.57 165.1 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(property "Datasheet" ""
-			(at 115.57 165.1 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(property "Description" "Series R, 22-33R if edges ring (docs/04-carrier.md §4.2)"
-			(at 115.57 165.1 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(pin "1"
-			(uuid "4c9a0b93-1f0a-598f-9129-a65548c8178b")
-		)
-		(pin "2"
-			(uuid "af41fe8e-4379-592a-900f-b0e46801f0fe")
-		)
-		(instances
-			(project "carrier"
-				(path "/2789fa05-9806-555a-b199-3c59c0bd0b92"
-					(reference "R15")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(label "G2_E"
-		(at 115.57 161.29 90)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left bottom)
-		)
-		(uuid "f0513dde-28ba-5a39-8e2b-3b85ce2ce5a6")
-	)
-	(label "G2"
-		(at 115.57 168.91 270)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right bottom)
-		)
-		(uuid "7dfa9107-4fc0-58f7-8075-74a8e1bc91b8")
-	)
-	(symbol
-		(lib_id "Device:R")
-		(at 129.54 165.1 0)
-		(unit 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(dnp no)
-		(uuid "0699d81e-7fcf-51b4-a8a7-1e129b9cd952")
-		(property "Reference" "R16"
-			(at 129.54 161.29 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "0"
-			(at 129.54 168.91 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
-			(at 129.54 165.1 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(property "Datasheet" ""
-			(at 129.54 165.1 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(property "Description" "Series R, 22-33R if edges ring (docs/04-carrier.md §4.2)"
-			(at 129.54 165.1 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(pin "1"
-			(uuid "95581b7f-88ba-5cdf-a454-10d63d7f38e5")
-		)
-		(pin "2"
-			(uuid "ad5689e5-796d-5b4b-ae2e-c2127408456f")
-		)
-		(instances
-			(project "carrier"
-				(path "/2789fa05-9806-555a-b199-3c59c0bd0b92"
-					(reference "R16")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(label "G3_E"
-		(at 129.54 161.29 90)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left bottom)
-		)
-		(uuid "9b894c3c-33aa-5e37-86ec-bacc620c2380")
-	)
-	(label "G3"
-		(at 129.54 168.91 270)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right bottom)
-		)
-		(uuid "3621fbc2-8a03-56af-b405-65b04b19ba84")
-	)
-	(symbol
-		(lib_id "Device:R")
-		(at 144.78 165.1 0)
-		(unit 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(dnp no)
-		(uuid "a77e0717-6edc-5bcf-8e16-0a57c10bd826")
-		(property "Reference" "R17"
-			(at 144.78 161.29 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "0"
-			(at 144.78 168.91 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
-			(at 144.78 165.1 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(property "Datasheet" ""
-			(at 144.78 165.1 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(property "Description" "Series R, 22-33R if edges ring (docs/04-carrier.md §4.2)"
-			(at 144.78 165.1 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(pin "1"
-			(uuid "421406b9-c27b-50d4-94df-587432cf014f")
-		)
-		(pin "2"
-			(uuid "51ab1884-2f9b-52b4-9339-b776fe28d798")
-		)
-		(instances
-			(project "carrier"
-				(path "/2789fa05-9806-555a-b199-3c59c0bd0b92"
-					(reference "R17")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(label "G4_E"
-		(at 144.78 161.29 90)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left bottom)
-		)
-		(uuid "e84fdc3a-d6d0-52a1-af08-41aa64ebe8b4")
-	)
-	(label "G4"
-		(at 144.78 168.91 270)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right bottom)
-		)
-		(uuid "e9bbae7b-52e8-5d14-aff9-dfa1d0b6f9fb")
-	)
-	(symbol
-		(lib_id "Device:R")
-		(at 160.02 165.1 0)
-		(unit 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(dnp no)
-		(uuid "88564fdb-62ee-5838-9471-6bd26f683d82")
-		(property "Reference" "R18"
-			(at 160.02 161.29 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "0"
-			(at 160.02 168.91 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
-			(at 160.02 165.1 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(property "Datasheet" ""
-			(at 160.02 165.1 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(property "Description" "Series R, 22-33R if edges ring (docs/04-carrier.md §4.2)"
-			(at 160.02 165.1 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(pin "1"
-			(uuid "3123aab6-bc9b-5fe5-830c-e702d080d56f")
-		)
-		(pin "2"
-			(uuid "d0a7f8b2-1ab0-516c-a1b8-dbe31fc7d889")
-		)
-		(instances
-			(project "carrier"
-				(path "/2789fa05-9806-555a-b199-3c59c0bd0b92"
-					(reference "R18")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(label "G5_E"
-		(at 160.02 161.29 90)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left bottom)
-		)
-		(uuid "9bf86f47-924f-5bf9-b7f6-42ba0cb4d992")
-	)
-	(label "G5"
-		(at 160.02 168.91 270)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right bottom)
-		)
-		(uuid "0793d63b-0f21-53a5-9f28-19b835727754")
-	)
-	(symbol
-		(lib_id "Device:R")
-		(at 175.26 165.1 0)
-		(unit 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(dnp no)
-		(uuid "949fe67b-2cb8-5aa4-aaca-9f7b71547e63")
-		(property "Reference" "R19"
-			(at 175.26 161.29 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "0"
-			(at 175.26 168.91 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
-			(at 175.26 165.1 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(property "Datasheet" ""
-			(at 175.26 165.1 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(property "Description" "Series R, 22-33R if edges ring (docs/04-carrier.md §4.2)"
-			(at 175.26 165.1 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(pin "1"
-			(uuid "df9a3590-6cbc-5e97-837d-19a7f0c42f07")
-		)
-		(pin "2"
-			(uuid "f06d8726-3778-5ae4-bfbc-82f9f6aec4ea")
-		)
-		(instances
-			(project "carrier"
-				(path "/2789fa05-9806-555a-b199-3c59c0bd0b92"
-					(reference "R19")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(label "G6_E"
-		(at 175.26 161.29 90)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left bottom)
-		)
-		(uuid "dcfa5726-1bc2-546c-b292-9974ef9e7a7f")
-	)
-	(label "G6"
-		(at 175.26 168.91 270)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right bottom)
-		)
-		(uuid "42f716ff-f4b0-5b0b-8d39-369ee778c380")
-	)
-	(symbol
-		(lib_id "Device:R")
-		(at 190.5 165.1 0)
-		(unit 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(dnp no)
-		(uuid "7f089210-cdef-5fd1-93db-b9dc455b347f")
-		(property "Reference" "R20"
-			(at 190.5 161.29 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "0"
-			(at 190.5 168.91 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
-			(at 190.5 165.1 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(property "Datasheet" ""
-			(at 190.5 165.1 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(property "Description" "Series R, 22-33R if edges ring (docs/04-carrier.md §4.2)"
-			(at 190.5 165.1 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(pin "1"
-			(uuid "ea354838-abb4-5a38-bd28-71326884961b")
-		)
-		(pin "2"
-			(uuid "37b40b1e-1913-508e-a363-0907c046c9a1")
-		)
-		(instances
-			(project "carrier"
-				(path "/2789fa05-9806-555a-b199-3c59c0bd0b92"
-					(reference "R20")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(label "G7_E"
-		(at 190.5 161.29 90)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left bottom)
-		)
-		(uuid "d03990f7-aa10-5558-b1f1-dda4ac87650c")
-	)
-	(label "G7"
-		(at 190.5 168.91 270)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right bottom)
-		)
-		(uuid "57bc463a-69cc-5d0e-9f37-93d38059c24c")
-	)
-	(symbol
-		(lib_id "Device:R")
-		(at 204.47 165.1 0)
-		(unit 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(dnp no)
-		(uuid "e22fb8a6-39e3-5d9a-ae42-d85bdd0ddb68")
-		(property "Reference" "R21"
-			(at 204.47 161.29 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "0"
-			(at 204.47 168.91 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
-			(at 204.47 165.1 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(property "Datasheet" ""
-			(at 204.47 165.1 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(property "Description" "Series R, 22-33R if edges ring (docs/04-carrier.md §4.2)"
-			(at 204.47 165.1 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(pin "1"
-			(uuid "e7dd6a83-643c-5c7f-87cc-b08f454f237e")
-		)
-		(pin "2"
-			(uuid "d9f6e889-b1ad-545f-afac-be4ef41a9724")
-		)
-		(instances
-			(project "carrier"
-				(path "/2789fa05-9806-555a-b199-3c59c0bd0b92"
-					(reference "R21")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(label "R3_E"
-		(at 204.47 161.29 90)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left bottom)
-		)
-		(uuid "6e85f709-8466-5cb6-b6d1-7176ac56cda6")
-	)
-	(label "R3"
-		(at 204.47 168.91 270)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right bottom)
-		)
-		(uuid "714bcbe7-2d06-5cae-92c3-802b0138cfce")
-	)
-	(symbol
-		(lib_id "Device:R")
-		(at 219.71 165.1 0)
-		(unit 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(dnp no)
-		(uuid "8b7312e6-638e-5069-b061-1f9351fc25d5")
-		(property "Reference" "R22"
-			(at 219.71 161.29 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "0"
-			(at 219.71 168.91 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
-			(at 219.71 165.1 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(property "Datasheet" ""
-			(at 219.71 165.1 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(property "Description" "Series R, 22-33R if edges ring (docs/04-carrier.md §4.2)"
-			(at 219.71 165.1 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(pin "1"
-			(uuid "67ee7ccb-9a24-54c0-8356-22a2cd219252")
-		)
-		(pin "2"
-			(uuid "ee6ed337-8194-585d-ae4b-48a95211f3ea")
-		)
-		(instances
-			(project "carrier"
-				(path "/2789fa05-9806-555a-b199-3c59c0bd0b92"
-					(reference "R22")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(label "R4_E"
-		(at 219.71 161.29 90)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left bottom)
-		)
-		(uuid "0821323d-84a6-53c0-bf2e-031b27964612")
-	)
-	(label "R4"
-		(at 219.71 168.91 270)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right bottom)
-		)
-		(uuid "f05781f6-216b-56a5-a04c-6f9b47ec3678")
-	)
-	(symbol
-		(lib_id "Device:R")
-		(at 234.95 165.1 0)
-		(unit 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(dnp no)
-		(uuid "38fbdc59-4c02-596c-b4d9-d8584cac5890")
-		(property "Reference" "R23"
-			(at 234.95 161.29 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "0"
-			(at 234.95 168.91 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
-			(at 234.95 165.1 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(property "Datasheet" ""
-			(at 234.95 165.1 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(property "Description" "Series R, 22-33R if edges ring (docs/04-carrier.md §4.2)"
-			(at 234.95 165.1 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(pin "1"
-			(uuid "14c91a55-11f0-5745-b77c-696471787598")
-		)
-		(pin "2"
-			(uuid "19f9983e-7220-5c00-b7f0-5f13b1ee5218")
-		)
-		(instances
-			(project "carrier"
-				(path "/2789fa05-9806-555a-b199-3c59c0bd0b92"
-					(reference "R23")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(label "R5_E"
-		(at 234.95 161.29 90)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left bottom)
-		)
-		(uuid "78f5005d-4cf7-5a21-b1a4-0f8620e55533")
-	)
-	(label "R5"
-		(at 234.95 168.91 270)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right bottom)
-		)
-		(uuid "cc79fce4-95a1-584c-9162-f908348e0786")
-	)
-	(symbol
-		(lib_id "Device:R")
-		(at 250.19 165.1 0)
-		(unit 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(dnp no)
-		(uuid "56f7bd7e-be33-5a34-88f1-804e1326fe53")
-		(property "Reference" "R24"
-			(at 250.19 161.29 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "0"
-			(at 250.19 168.91 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
-			(at 250.19 165.1 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(property "Datasheet" ""
-			(at 250.19 165.1 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(property "Description" "Series R, 22-33R if edges ring (docs/04-carrier.md §4.2)"
-			(at 250.19 165.1 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(pin "1"
-			(uuid "3e84207a-284c-5707-b74b-5b41a6c4138e")
-		)
-		(pin "2"
-			(uuid "00029e59-e2cb-5da4-8e53-0e099c19c05f")
-		)
-		(instances
-			(project "carrier"
-				(path "/2789fa05-9806-555a-b199-3c59c0bd0b92"
-					(reference "R24")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(label "R6_E"
-		(at 250.19 161.29 90)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left bottom)
-		)
-		(uuid "7bb65e28-adb6-5969-90a9-f3c50297243f")
-	)
-	(label "R6"
-		(at 250.19 168.91 270)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right bottom)
-		)
-		(uuid "dccd73a5-0b80-526b-b27e-763282888592")
-	)
-	(symbol
-		(lib_id "Device:R")
-		(at 265.43 165.1 0)
-		(unit 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(dnp no)
-		(uuid "cf515d0c-1555-51b9-be73-b66b1a7c0a4e")
-		(property "Reference" "R25"
-			(at 265.43 161.29 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "0"
-			(at 265.43 168.91 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
-			(at 265.43 165.1 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(property "Datasheet" ""
-			(at 265.43 165.1 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(property "Description" "Series R, 22-33R if edges ring (docs/04-carrier.md §4.2)"
-			(at 265.43 165.1 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(pin "1"
-			(uuid "77eb8fd9-eb83-53dc-b3b8-95c1dc668706")
-		)
-		(pin "2"
-			(uuid "c16ca88b-ffaa-51e6-9d79-0bb95b907864")
-		)
-		(instances
-			(project "carrier"
-				(path "/2789fa05-9806-555a-b199-3c59c0bd0b92"
-					(reference "R25")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(label "R7_E"
-		(at 265.43 161.29 90)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left bottom)
-		)
-		(uuid "80d6eeab-603f-5688-a27c-aaf488adfc3f")
-	)
-	(label "R7"
-		(at 265.43 168.91 270)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right bottom)
-		)
-		(uuid "691a8c96-fc3a-5190-b7b7-1767a71509d6")
-	)
-	(symbol
-		(lib_id "Device:R")
-		(at 279.4 165.1 0)
-		(unit 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(dnp no)
-		(uuid "def9d710-5b31-5d62-9089-7355672cb877")
-		(property "Reference" "R26"
-			(at 279.4 161.29 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "0"
-			(at 279.4 168.91 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
-			(at 279.4 165.1 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(property "Datasheet" ""
-			(at 279.4 165.1 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(property "Description" "Series R, 22-33R if edges ring (docs/04-carrier.md §4.2)"
-			(at 279.4 165.1 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(pin "1"
-			(uuid "6021a451-76ef-537b-8c24-6aaec292b28d")
-		)
-		(pin "2"
-			(uuid "661f4c29-758e-5b4a-a4dc-758b535af25d")
-		)
-		(instances
-			(project "carrier"
-				(path "/2789fa05-9806-555a-b199-3c59c0bd0b92"
-					(reference "R26")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(label "PCLK_E"
-		(at 279.4 161.29 90)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left bottom)
-		)
-		(uuid "a0380a5e-c227-5f71-ada4-7ba281128f09")
-	)
-	(label "PCLK"
-		(at 279.4 168.91 270)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right bottom)
-		)
-		(uuid "34f76c08-4481-5dca-9c32-bc664c1239cd")
-	)
-	(symbol
-		(lib_id "Device:R")
-		(at 294.64 165.1 0)
-		(unit 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(dnp no)
-		(uuid "fa0125dc-c9e1-5268-9d68-ce7e4a2936d8")
-		(property "Reference" "R27"
-			(at 294.64 161.29 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "0"
-			(at 294.64 168.91 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
-			(at 294.64 165.1 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(property "Datasheet" ""
-			(at 294.64 165.1 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(property "Description" "Series R, 22-33R if edges ring (docs/04-carrier.md §4.2)"
-			(at 294.64 165.1 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(pin "1"
-			(uuid "2a805dd4-bfff-5a07-a6c7-e18acce59d4c")
-		)
-		(pin "2"
-			(uuid "3b3db6d2-4918-5bb1-bcd2-0f838b8bcab9")
-		)
-		(instances
-			(project "carrier"
-				(path "/2789fa05-9806-555a-b199-3c59c0bd0b92"
-					(reference "R27")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(label "HSYNC_E"
-		(at 294.64 161.29 90)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left bottom)
-		)
-		(uuid "7045ecfb-8be0-54c6-b8dc-2a66135ee964")
-	)
-	(label "HSYNC"
-		(at 294.64 168.91 270)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right bottom)
-		)
-		(uuid "0020794f-6f1a-53e7-a1de-e5ad12a4445a")
-	)
-	(symbol
-		(lib_id "Device:R")
-		(at 309.88 165.1 0)
-		(unit 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(dnp no)
-		(uuid "940610c0-3597-5aca-ba9a-7abf982fa0d9")
-		(property "Reference" "R28"
-			(at 309.88 161.29 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "0"
-			(at 309.88 168.91 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
-			(at 309.88 165.1 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(property "Datasheet" ""
-			(at 309.88 165.1 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(property "Description" "Series R, 22-33R if edges ring (docs/04-carrier.md §4.2)"
-			(at 309.88 165.1 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(pin "1"
-			(uuid "503dc500-0044-5cd2-a25c-7f09b6f7c25e")
-		)
-		(pin "2"
-			(uuid "a5f51835-63be-5f13-a322-4e4cdcdddf18")
-		)
-		(instances
-			(project "carrier"
-				(path "/2789fa05-9806-555a-b199-3c59c0bd0b92"
-					(reference "R28")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(label "VSYNC_E"
-		(at 309.88 161.29 90)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left bottom)
-		)
-		(uuid "fc7bc15b-ba0d-5e1f-bd1d-578c9b7d2dc6")
-	)
-	(label "VSYNC"
-		(at 309.88 168.91 270)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right bottom)
-		)
-		(uuid "b0cc78b7-5615-5ce3-ac40-8817f08a60bc")
-	)
-	(symbol
 		(lib_id "Connector:TestPoint")
 		(at 39.37 289.56 0)
 		(unit 1)
@@ -10309,7 +8656,7 @@
 				)
 			)
 		)
-		(property "Footprint" "TestPoint:TestPoint_Pad_D1.5mm"
+		(property "Footprint" "carrier:TestPoint_D1.5"
 			(at 39.37 289.56 0)
 			(effects
 				(font
@@ -10383,7 +8730,7 @@
 				)
 			)
 		)
-		(property "Footprint" "TestPoint:TestPoint_Pad_D1.5mm"
+		(property "Footprint" "carrier:TestPoint_D1.5"
 			(at 54.61 289.56 0)
 			(effects
 				(font
@@ -10457,7 +8804,7 @@
 				)
 			)
 		)
-		(property "Footprint" "TestPoint:TestPoint_Pad_D1.5mm"
+		(property "Footprint" "carrier:TestPoint_D1.5"
 			(at 69.85 289.56 0)
 			(effects
 				(font
@@ -10531,7 +8878,7 @@
 				)
 			)
 		)
-		(property "Footprint" "TestPoint:TestPoint_Pad_D1.5mm"
+		(property "Footprint" "carrier:TestPoint_D1.5"
 			(at 85.09 289.56 0)
 			(effects
 				(font
@@ -10605,7 +8952,7 @@
 				)
 			)
 		)
-		(property "Footprint" "TestPoint:TestPoint_Pad_D1.5mm"
+		(property "Footprint" "carrier:TestPoint_D1.5"
 			(at 100.33 289.56 0)
 			(effects
 				(font
@@ -10679,7 +9026,7 @@
 				)
 			)
 		)
-		(property "Footprint" "TestPoint:TestPoint_Pad_D1.5mm"
+		(property "Footprint" "carrier:TestPoint_D1.5"
 			(at 115.57 289.56 0)
 			(effects
 				(font
@@ -10753,7 +9100,7 @@
 				)
 			)
 		)
-		(property "Footprint" "TestPoint:TestPoint_Pad_D1.5mm"
+		(property "Footprint" "carrier:TestPoint_D1.5"
 			(at 129.54 289.56 0)
 			(effects
 				(font
@@ -10827,7 +9174,7 @@
 				)
 			)
 		)
-		(property "Footprint" "TestPoint:TestPoint_Pad_D1.5mm"
+		(property "Footprint" "carrier:TestPoint_D1.5"
 			(at 144.78 289.56 0)
 			(effects
 				(font
@@ -10901,7 +9248,7 @@
 				)
 			)
 		)
-		(property "Footprint" "TestPoint:TestPoint_Pad_D1.5mm"
+		(property "Footprint" "carrier:TestPoint_D1.5"
 			(at 160.02 289.56 0)
 			(effects
 				(font
@@ -10975,7 +9322,7 @@
 				)
 			)
 		)
-		(property "Footprint" "TestPoint:TestPoint_Pad_D1.5mm"
+		(property "Footprint" "carrier:TestPoint_D1.5"
 			(at 175.26 289.56 0)
 			(effects
 				(font
@@ -11049,7 +9396,7 @@
 				)
 			)
 		)
-		(property "Footprint" "TestPoint:TestPoint_Pad_D1.5mm"
+		(property "Footprint" "carrier:TestPoint_D1.5"
 			(at 190.5 289.56 0)
 			(effects
 				(font
@@ -11123,7 +9470,7 @@
 				)
 			)
 		)
-		(property "Footprint" "TestPoint:TestPoint_Pad_D1.5mm"
+		(property "Footprint" "carrier:TestPoint_D1.5"
 			(at 204.47 289.56 0)
 			(effects
 				(font

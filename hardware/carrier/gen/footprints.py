@@ -16,6 +16,10 @@ from sexpr import L, SList, Str, dump
 ETH_W = 78.0
 ETH_H = 21.0
 PITCH = 2.54
+# Socket pad: 1.0 mm hole, 0.25 mm ring (JLC min 0.18). 1.5 mm leaves a 1.04 mm gap for two
+# 0.15 mm tracks at 0.2 mm clearance (rules.py).
+PAD_D = 1.5
+SILK_W = 0.15  # JLC "Minimum Line Width" for silkscreen
 ROW_Y = 17.78 / 2  # pin rows 1.61 and 19.39 from the edges: ±8.89 from the centre
 PIN1_X = 73.33 - ETH_W / 2  # pins 1 and 40, 4.67 from the USB-C edge
 PIN21_X = 25.07 - ETH_W / 2  # pins 20 and 21: hole 22.26 + 2.81
@@ -72,14 +76,14 @@ def eth_socket() -> SList:
     for y in (-ROW_Y, ROW_Y):
         x_lo = min(PIN1_X, PIN21_X) - end
         x_hi = max(PIN1_X, PIN21_X) + end
-        items.append(_line_rect(x_lo, y - end, x_hi, y + end, "F.SilkS", 0.12))
+        items.append(_line_rect(x_lo, y - end, x_hi, y + end, "F.SilkS", SILK_W))
     usb = L("fp_text", "user", Str("USB-C / microSD"), L("at", ETH_W / 2 - 8, 0, 0),
             L("layer", Str("F.Fab")), L("effects", L("font", L("size", 1, 1), L("thickness", 0.15))))
     items.append(usb)
     for pin in range(1, 41):
         x, y = eth_pin_xy(pin)
         shape = "rect" if pin == 1 else "circle"
-        items.append(L("pad", Str(str(pin)), "thru_hole", shape, L("at", x, y), L("size", 1.7, 1.7),
+        items.append(L("pad", Str(str(pin)), "thru_hole", shape, L("at", x, y), L("size", PAD_D, PAD_D),
                        L("drill", 1.0), L("layers", Str("*.Cu"), Str("*.Mask"))))
     for hx in HOLES_X:
         for hy in (-HOLES_Y, HOLES_Y):
@@ -117,15 +121,15 @@ def bbb_socket() -> SList:
         _text("Description", "", 0, 0, "F.Fab", True),
         L("attr", "through_hole"),
         _line_rect(-PITCH / 2, -PITCH * 1.5, x_hi + PITCH / 2, PITCH / 2, "F.Fab", 0.1),
-        _line_rect(-PITCH / 2 - 0.12, -PITCH * 1.5 - 0.12, x_hi + PITCH / 2 + 0.12,
-                   PITCH / 2 + 0.12, "F.SilkS", 0.12),
+        _line_rect(-PITCH / 2 - SILK_W, -PITCH * 1.5 - SILK_W, x_hi + PITCH / 2 + SILK_W,
+                   PITCH / 2 + SILK_W, "F.SilkS", SILK_W),
         _line_rect(-PITCH / 2 - 0.5, -PITCH * 1.5 - 0.5, x_hi + PITCH / 2 + 0.5, PITCH / 2 + 0.5,
                    "F.CrtYd", 0.05),
     ]
     for pin in range(1, 47):
         x, y = bbb_pin_xy(pin)
         shape = "rect" if pin == 1 else "circle"
-        items.append(L("pad", Str(str(pin)), "thru_hole", shape, L("at", x, y), L("size", 1.7, 1.7),
+        items.append(L("pad", Str(str(pin)), "thru_hole", shape, L("at", x, y), L("size", PAD_D, PAD_D),
                        L("drill", 1.0), L("layers", Str("*.Cu"), Str("*.Mask"))))
     return L("footprint", Str("BBB_Socket_2x23"), *items)
 
@@ -156,6 +160,43 @@ def evm_standoff() -> SList:
     return L("footprint", Str("EVM_Standoff_M2.5"), *items)
 
 
+TP_PAD = 1.5
+TP_SILK_R = 1.0  # silk inner edge 0.175 mm from the pad: JLC "Pad To Silkscreen" 0.15 mm
+TP_REF_Y = 1.8  # below the pad in this view; the flip to the bottom side puts it above
+
+
+def test_point() -> SList:
+    """A round 1.5 mm SMD test pad with a JLC-sized silk ring and reference.
+
+    The reference is 1.0 mm text, about 3.9 mm wide for "TP12": design.py places test
+    points at 4.1 mm pitch so the references do not touch.
+    """
+    eff = L("effects", L("font", L("size", 1, 1), L("thickness", SILK_W)))
+    ref = L("property", Str("Reference"), Str("REF**"), L("at", 0, TP_REF_Y, 0),
+            L("layer", Str("F.SilkS")), eff)
+    return L("footprint", Str("TestPoint_D1.5"),
+             L("version", 20241229), L("generator", Str("filmoskop_gen")),
+             L("generator_version", Str("1")), L("layer", Str("F.Cu")),
+             L("descr", Str("SMD test pad, 1.5 mm, silkscreen to JLC minimums")),
+             ref,
+             _text("Value", "TestPoint", 0, -TP_REF_Y, "F.Fab"),
+             _text("Footprint", "", 0, 0, "F.Fab", True),
+             _text("Datasheet", "", 0, 0, "F.Fab", True),
+             _text("Description", "", 0, 0, "F.Fab", True),
+             L("attr", "smd", "exclude_from_pos_files", "exclude_from_bom"),
+             L("fp_circle", L("center", 0, 0), L("end", TP_SILK_R, 0),
+               L("stroke", L("width", SILK_W), L("type", "solid")), L("fill", False),
+               L("layer", Str("F.SilkS"))),
+             L("fp_circle", L("center", 0, 0), L("end", TP_SILK_R + SILK_W / 2 + 0.2, 0),
+               L("stroke", L("width", 0.05), L("type", "solid")), L("fill", False),
+               L("layer", Str("F.CrtYd"))),
+             L("fp_circle", L("center", 0, 0), L("end", TP_PAD / 2, 0),
+               L("stroke", L("width", 0.1), L("type", "solid")), L("fill", False),
+               L("layer", Str("F.Fab"))),
+             L("pad", Str("1"), "smd", "circle", L("at", 0, 0), L("size", TP_PAD, TP_PAD),
+               L("layers", Str("F.Cu"), Str("F.Mask"))))
+
+
 def write(pretty_dir: Path) -> None:
     """Writes all project footprints into `pretty_dir`."""
     pretty_dir.mkdir(parents=True, exist_ok=True)
@@ -163,5 +204,7 @@ def write(pretty_dir: Path) -> None:
                                                             encoding="utf-8")
     (pretty_dir / "BBB_Socket_2x23.kicad_mod").write_text(dump(bbb_socket()) + "\n",
                                                           encoding="utf-8")
+    (pretty_dir / "TestPoint_D1.5.kicad_mod").write_text(dump(test_point()) + "\n",
+                                                         encoding="utf-8")
     (pretty_dir / "ESP32-P4-ETH_Socket.kicad_mod").write_text(dump(eth_socket()) + "\n",
                                                               encoding="utf-8")
