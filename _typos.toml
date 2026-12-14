@@ -5,3 +5,6 @@ pn = "pn"
 reserv = "reserv"
 # THT = through-hole technology, in KiCad footprint tags (hardware/carrier/*.kicad_pcb).
 tht = "tht"
+# TME and GES Electronics: electronics distributors in hardware/carrier/hand-parts.csv.
+tme = "tme"
+ges = "ges"

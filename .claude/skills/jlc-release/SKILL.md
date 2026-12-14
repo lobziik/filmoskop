@@ -14,10 +14,11 @@ after all gates pass. Ask which variant the order is for:
 
 ## Before you hand it over
 1. `just carrier-parts`, then `just carrier`: snapshot fresh, all gates green.
-2. Read the CPL warnings: parts without a known rotation offset (USB-C, SH connector, 1812
-   fuse) must be checked in JLC's placement preview.
+2. Read the CPL warnings: parts without a known rotation offset (the USB-C) must be checked
+   in JLC's placement preview.
 3. All SMT parts are on the bottom side: the order needs "assembly side: bottom".
-4. Through-hole parts are not in the BOM: list them for hand soldering.
+4. Hand-soldered parts (through-hole, and SMD marked `hand` in design.py) are not in the BOM:
+   `hardware/carrier/hand-parts.csv` lists them with Czech shops.
 5. Open `docs/04-carrier.md` §6 and list every open `TODO(hw)`. Mechanical items (EVM grid,
    ETH row orientation, connector direction) block an order until the maintainer confirms them.
 

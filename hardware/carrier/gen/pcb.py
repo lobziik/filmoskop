@@ -9,6 +9,7 @@ How: called by generate.py as `<kicad python> -I pcb.py <project dir> <netlist> 
 
 from __future__ import annotations
 
+import math
 import sys
 from pathlib import Path
 from typing import Dict, List, Tuple
@@ -20,6 +21,7 @@ import pcbnew  # noqa: E402  (KiCad module, only in KiCad's Python)
 import design  # noqa: E402
 import footprints  # noqa: E402
 from footprints import eth_pin_xy  # noqa: E402
+from keepout import screw_circles  # noqa: E402
 from schematic import stable_uuid  # noqa: E402
 from sexpr import parse  # noqa: E402
 
@@ -174,9 +176,9 @@ def silk_to_jlc(fp: pcbnew.FOOTPRINT) -> None:
 
 
 def outline(board: pcbnew.BOARD) -> None:
-    """Board edge: the BBB cape rectangle."""
-    pts = [to_page(0, 0), to_page(design.BOARD_W, 0), to_page(design.BOARD_W, design.BOARD_H),
-           to_page(0, design.BOARD_H)]
+    """Board edge: the BBB cape rectangle plus design.CASE_MARGIN on every side."""
+    x0, y0, x1, y1 = design.BOARD
+    pts = [to_page(x0, y0), to_page(x1, y0), to_page(x1, y1), to_page(x0, y1)]
     for a, b in zip(pts, pts[1:] + pts[:1]):
         seg = pcbnew.PCB_SHAPE(board)
         seg.SetShape(pcbnew.SHAPE_T_SEGMENT)
@@ -195,8 +197,9 @@ def edge_keepout(board: pcbnew.BOARD, layers: int) -> None:
 
     Freerouting reads rule areas from the DSN, so it keeps routes off the edge.
     """
-    w, h, k = design.BOARD_W, design.BOARD_H, EDGE_KEEPOUT
-    strips = ((0, 0, w, k), (0, h - k, w, h), (0, 0, k, h), (w - k, 0, w, h))
+    x0, y0, x1, y1 = design.BOARD
+    k = EDGE_KEEPOUT
+    strips = ((x0, y0, x1, y0 + k), (x0, y1 - k, x1, y1), (x0, y0, x0 + k, y1), (x1 - k, y0, x1, y1))
     lset = pcbnew.LSET()
     for layer in (pcbnew.F_Cu, pcbnew.B_Cu, pcbnew.In1_Cu, pcbnew.In2_Cu)[:layers]:
         lset.AddLayer(layer)
@@ -217,6 +220,30 @@ def edge_keepout(board: pcbnew.BOARD, layers: int) -> None:
         board.Add(zone)
 
 
+def screw_keepouts(board: pcbnew.BOARD, layers: int) -> int:
+    """Track and via keepout circles around screw holes (keepout.py). Returns the count."""
+    lset = pcbnew.LSET()
+    for layer in (pcbnew.F_Cu, pcbnew.B_Cu, pcbnew.In1_Cu, pcbnew.In2_Cu)[:layers]:
+        lset.AddLayer(layer)
+    circles = screw_circles(board)
+    for cx, cy, r in circles:
+        zone = pcbnew.ZONE(board)
+        zone.SetIsRuleArea(True)
+        zone.SetLayerSet(lset)
+        zone.SetDoNotAllowTracks(True)
+        zone.SetDoNotAllowVias(True)
+        zone.SetDoNotAllowPads(False)
+        zone.SetDoNotAllowFootprints(False)
+        zone.SetDoNotAllowZoneFills(False)
+        poly = zone.Outline()
+        poly.NewOutline()
+        for k in range(32):
+            a = 2 * math.pi * k / 32
+            poly.Append(pcbnew.FromMM(cx + r * math.cos(a)), pcbnew.FromMM(cy + r * math.sin(a)))
+        board.Add(zone)
+    return len(circles)
+
+
 def gnd_zone(board: pcbnew.BOARD, net: pcbnew.NETINFO_ITEM, layer: int) -> None:
     """A GND plane over the whole board on `layer`."""
     zone = pcbnew.ZONE(board)
@@ -226,8 +253,8 @@ def gnd_zone(board: pcbnew.BOARD, net: pcbnew.NETINFO_ITEM, layer: int) -> None:
     zone.SetIslandRemovalMode(pcbnew.ISLAND_REMOVAL_MODE_ALWAYS)
     poly = zone.Outline()
     poly.NewOutline()
-    for x, y in (to_page(0, 0), to_page(design.BOARD_W, 0),
-                 to_page(design.BOARD_W, design.BOARD_H), to_page(0, design.BOARD_H)):
+    x0, y0, x1, y1 = design.BOARD
+    for x, y in (to_page(x0, y0), to_page(x1, y0), to_page(x1, y1), to_page(x0, y1)):
         poly.Append(pcbnew.FromMM(x), pcbnew.FromMM(y))
     board.Add(zone)
 
@@ -286,10 +313,14 @@ def build(project: Path, net_file: Path, layers: int, eth_rot: int) -> None:
         raise BoardError("\n".join(problems))
     outline(board)
     edge_keepout(board, layers)
+    screw_keepouts(board, layers)
     # Drill/place origin at the lower left board corner: CPL and drill coordinates start there.
-    board.GetDesignSettings().SetAuxOrigin(vec(*to_page(0, 0)))
+    board.GetDesignSettings().SetAuxOrigin(vec(*to_page(design.BOARD[0], design.BOARD[1])))
     if layers == 4:
-        gnd_zone(board, nets[f"/{design.GND}"], pcbnew.In1_Cu)
+        # SIG / GND / GND / SIG: each outer signal layer has a GND plane one 0.2 mm prepreg
+        # away (JLC 4-layer stackup: prepreg ~0.2 mm, core ~1.07 mm between In1 and In2).
+        for plane in (pcbnew.In1_Cu, pcbnew.In2_Cu):
+            gnd_zone(board, nets[f"/{design.GND}"], plane)
     board.BuildConnectivity()
     pcbnew.ZONE_FILLER(board).Fill(board.Zones())
     out = project / "carrier.kicad_pcb"

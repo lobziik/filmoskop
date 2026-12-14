@@ -15,8 +15,8 @@ Two tracks pass between 2.54 mm THT pads of 1.5 mm (footprints.py):
 above the JLC recommended 0.35 mm.
 Silkscreen: text 1.0 mm high, lines and strokes 0.15 mm (JLC "Minimum text height",
 "Minimum Line Width"). dfm.py checks the line width of silkscreen graphics.
-One thermal spoke is enough: every GND pad also reaches the In1 plane through its own via or
-plated hole.
+One thermal spoke is enough: every GND pad also reaches the In1/In2 planes through its own
+via or plated hole.
 Format: KiCad 10 net settings, version 5. KiCad 10 drops version 4 classes when the GUI opens
 the project (seen 2026-12-09: only "Default" with 0.2 mm stayed), while kicad-cli and pcbnew
 read them. `NETCLASS_KEYS` lists the keys that KiCad 10.0.8 itself writes.
@@ -36,6 +36,15 @@ GROUND = ("/GND",)
 SUPPLY_3V3 = ("/+3V3", "/IR_VS")
 
 CLEARANCE = 0.2  # mm, every net class (kicad-druid "JLCPCB: Pad to Trace")
+
+# Smallest track width per net class (mm), checked by DRC (PROJECT_DRU) and by route.py after
+# each Freerouting attempt. KiCad does not check the class width itself, and Freerouting 2.6
+# can route a class narrower (seen 2026-12-14: VBUS_IN at 0.15 mm without neckdown, a signal
+# at 0.112 mm with neckdown). The minimums allow the short neckdown into a small pad:
+# - Power 0.7: the USB-C VBUS pads take a 0.76 mm entry; the EVM needs up to 3 A.
+# - Supply3V3, Ground 0.3: under 0.5 A on tracks (GND also has pours and planes).
+# - Default 0.15: the signal width.
+MIN_WIDTH = {"Default": 0.15, "Power": 0.7, "Supply3V3": 0.3, "Ground": 0.3}
 DRC_DIR = Path(__file__).resolve().parents[1] / "jlc" / "drc"
 UPSTREAM_DRU = {2: "JLCPCB-2L-1oz.kicad_dru", 4: "JLCPCB-4L-1oz.kicad_dru"}
 
@@ -50,6 +59,12 @@ PROJECT_DRU = """
 	(constraint hole_clearance (min 0.35mm))
 )
 
+# Upstream allows 0.1 mm tracks; that overrides the board setup minimum. Keep 0.15 mm.
+(rule "Filmoskop: Track Width"
+	(condition "A.Type == 'Track'")
+	(constraint track_width (min 0.15mm))
+)
+{class_rules}
 # Upstream allows 0.2 mm from an NPTH hole to any copper; that overrides the board setup value.
 # Keep the board setup value (min_hole_clearance below), as labtroll/KiCad-DesignRules does.
 (rule "Filmoskop: NPTH to Copper"
@@ -126,4 +141,10 @@ def dru(layers: int) -> str:
     upstream = (DRC_DIR / UPSTREAM_DRU[layers]).read_text(encoding="utf-8")
     if not upstream.startswith("(version 1)"):
         raise ValueError(f"{UPSTREAM_DRU[layers]}: expected '(version 1)' at the start")
-    return upstream.rstrip("\n") + "\n" + PROJECT_DRU
+    class_rules = "".join(
+        f"\n# rules.MIN_WIDTH: smallest track of class {name}.\n"
+        f"(rule \"Filmoskop: {name} Track Width\"\n"
+        f"\t(condition \"A.Type == 'Track' && A.hasNetclass('{name}')\")\n"
+        f"\t(constraint track_width (min {width}mm))\n)\n"
+        for name, width in MIN_WIDTH.items() if name != "Default")
+    return upstream.rstrip("\n") + "\n" + PROJECT_DRU.replace("{class_rules}", class_rules)

@@ -1,6 +1,6 @@
 {
  "source": "https://jlcsearch.tscircuit.com/api/search",
- "fetched": "2026-12-09",
+ "fetched": "2026-12-14",
  "parts": {
   "C23186": {
    "mfr": "0603WAF5101T5E",
@@ -17,7 +17,7 @@
    "is_basic": true,
    "is_preferred": false,
    "stock": null,
-   "price": 0.0031,
+   "price": 0.002,
    "description": "-55℃~+155℃ 100kΩ 100mW 75V Thick Film Resistor ±1% ±100ppm/℃ 0603 Chip Resistor - Surface Mount ROHS"
   },
   "C22775": {
@@ -26,7 +26,7 @@
    "is_basic": true,
    "is_preferred": false,
    "stock": null,
-   "price": 0.0026,
+   "price": 0.0016,
    "description": "-55℃~+155℃ 100mW 100Ω 75V Thick Film Resistor ±1% ±100ppm/℃ 0603 Chip Resistor - Surface Mount ROHS"
   },
   "C14663": {
@@ -35,7 +35,7 @@
    "is_basic": true,
    "is_preferred": false,
    "stock": null,
-   "price": 0.0141,
+   "price": 0.0051,
    "description": "100nF 50V X7R ±10% 0603 Multilayer Ceramic Capacitors MLCC - SMD/SMT ROHS"
   },
   "C15850": {
@@ -44,7 +44,7 @@
    "is_basic": true,
    "is_preferred": false,
    "stock": null,
-   "price": 0.0692,
+   "price": 0.0221,
    "description": "10uF 25V X5R ±10% 0805 Multilayer Ceramic Capacitors MLCC - SMD/SMT ROHS"
   },
   "C1779": {
@@ -70,45 +70,27 @@
    "package": "SMA(DO-214AC)",
    "is_basic": true,
    "is_preferred": false,
-   "stock": 1849088,
+   "stock": null,
    "price": 0.0351,
    "description": "-55℃~+125℃ 3A 40V 500uA@40V 550mV@3A Independent SMA(DO-214AC) Schottky Diodes ROHS"
   },
-  "C133658": {
-   "mfr": "SMBJ5.0CA-TR",
-   "package": "SMB(DO-214AA)",
-   "is_basic": false,
+  "C7420377": {
+   "mfr": "SMBJ6.5CA",
+   "package": "DO-214AA(SMB)",
+   "is_basic": true,
    "is_preferred": false,
    "stock": null,
-   "price": 0.1916,
-   "description": "13.4V 20uA 298A@8/20us 4kW@8/20us 5V 6.4V Bidirectional IEC 61000-4-2、IEC 61000-4-5、IEC 61000-4-4 TVS SMB(DO-214AA) ESD and Surge Protection (TVS/ESD) ROHS"
-  },
-  "C20812": {
-   "mfr": "SMD1812P200TF16",
-   "package": "1812",
-   "is_basic": false,
-   "is_preferred": false,
-   "stock": 21697,
-   "price": 0.1154,
-   "description": "-40℃~+85℃ 1.1mm 100mΩ 16V 20mΩ 2A 2s 3.41mm 35A 4.73mm 4A 800mW 1812 Resettable Fuses ROHS"
+   "price": 0.0391,
+   "description": "-55℃~+150℃ 1 11.2V 500uA 53.57A 6.5V 600W 7.22V Bidirectional IEC 61000-4-2 TVS DO-214AA(SMB) ESD and Surge Protection (TVS/ESD) ROHS"
   },
   "C5246813": {
    "mfr": "USB4125-GF-A-0190",
    "package": "SMD",
    "is_basic": false,
    "is_preferred": false,
-   "stock": 1148,
+   "stock": null,
    "price": 0.9111,
    "description": "-30℃~+85℃ 1 20 thousand cycles 3A 48V 6P Black Female Surface Mount, Right Angle Type-C SMD USB Connectors ROHS"
-  },
-  "C160404": {
-   "mfr": "SM04B-SRSS-TB(LF)(SN)",
-   "package": "SMD,P=1mm,Surface Mount，Right Angle",
-   "is_basic": false,
-   "is_preferred": false,
-   "stock": 21805,
-   "price": 0.2151,
-   "description": "-25℃~+85℃ 1 1A 1mm 1x4P 2.9mm 4 4.32mm 4P 50V 6mm Auxiliary Solder Pin Copper alloy PA SH Surface Mount, Right Angle Tin UL94V-0 White SMD,P=1mm,卧贴 Wire To Board Connector ROHS"
   }
  }
 }

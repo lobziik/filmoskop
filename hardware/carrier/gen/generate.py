@@ -31,6 +31,7 @@ from typing import Dict, List, Tuple
 
 import design
 import footprints
+import handparts
 import jlc
 import rules
 import schematic
@@ -43,7 +44,9 @@ REPO = BASE.parents[1]
 KICAD = Path("/Applications/KiCad/KiCad.app/Contents")
 KICAD_CLI = KICAD / "MacOS" / "kicad-cli"
 KICAD_PY = KICAD / "Frameworks/Python.framework/Versions/3.9/bin/python3"
-FREEROUTING = REPO / ".tools" / "freerouting" / "freerouting-2.1.0.jar"
+FREEROUTING = REPO / ".tools" / "freerouting" / "freerouting-2.6.0.jar"  # scripts/bootstrap.sh
+FREEROUTING_JAVA = REPO / ".tools" / "bin" / "freerouting-java"  # Java 25+, scripts/bootstrap.sh
+HAND_CSV = BASE / "hand-parts.csv"
 COPPER = {2: "F.Cu,B.Cu", 4: "F.Cu,In1.Cu,In2.Cu,B.Cu"}
 FAB_LAYERS = ",F.Paste,B.Paste,F.Silkscreen,B.Silkscreen,F.Mask,B.Mask,Edge.Cuts"
 
@@ -197,7 +200,9 @@ def main(v: Variant) -> int:
     print(f"== variant {v.name}: {v.root}")
     v.build.mkdir(parents=True, exist_ok=True)
     parts = design.parts()
-    bom_parts = [(p.ref, p.value, p.footprint) for p in parts if p.in_bom]
+    # JLC places only in-BOM parts that are not marked for hand soldering.
+    bom_parts = [(p.ref, p.value, p.footprint) for p in parts if p.in_bom and not p.hand]
+    handparts.check(parts, HAND_CSV)
     for line in jlc.check(bom_parts):
         print(line)
     check_against_docs(REPO / "docs" / "02-eth-proto-pinmap.md")
@@ -210,12 +215,11 @@ def main(v: Variant) -> int:
     gen = Path(__file__).resolve().parent
     run([str(KICAD_PY), "-I", str(gen / "pcb.py"), str(v.root), str(net_file), str(v.layers),
          str(v.eth_rot)])
-    if not FREEROUTING.exists():
-        raise GenError(f"{FREEROUTING} not found: run `just bootstrap`")
-    if shutil.which("java") is None:
-        raise GenError("java not found in PATH: Freerouting needs Java 21 or newer")
-    run([str(KICAD_PY), "-I", str(gen / "route.py"), str(v.root), str(FREEROUTING),
-         str(v.layers)])
+    for tool in (FREEROUTING, FREEROUTING_JAVA):
+        if not tool.exists():
+            raise GenError(f"{tool} not found: run `just bootstrap`")
+    run([str(KICAD_PY), "-I", str(gen / "route.py"), str(v.root), str(FREEROUTING_JAVA),
+         str(FREEROUTING), str(v.layers)])
     drc(v)
     run([str(KICAD_PY), "-I", str(gen / "dfm.py"), str(v.pcb)])
     print("JLC DFM OK")
@@ -232,6 +236,6 @@ if __name__ == "__main__":
     args = ap.parse_args()
     try:
         sys.exit(main(Variant(args.layers, args.eth_rot)))
-    except (GenError, DocMismatch, jlc.JlcError) as err:
+    except (GenError, DocMismatch, jlc.JlcError, handparts.HandPartsError) as err:
         print(f"error: {err}", file=sys.stderr)
         sys.exit(1)

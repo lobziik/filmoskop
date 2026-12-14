@@ -24,18 +24,19 @@
 | `typos-cli` | 1.53.0 | `scripts/bootstrap.sh` | `.tools/bin` |
 | `cargo-deny` | 0.22.2 | `scripts/bootstrap.sh` | `.tools/bin` |
 | `cargo-mutants` | 27.1.0 | `scripts/bootstrap.sh` | `.tools/bin` |
-| Freerouting (автотрассировка `hardware/carrier`) | 2.1.0, SHA-256 в скрипте | `scripts/bootstrap.sh` | `.tools/freerouting/` |
+| Freerouting (автотрассировка `hardware/carrier`) | 2.6.0, SHA-256 в скрипте | `scripts/bootstrap.sh` | `.tools/freerouting/`, Java по ссылке `.tools/bin/freerouting-java` |
 | KiCad (схема, плата, `kicad-cli`, `pcbnew`) | 10.0.x | ставится руками | `/Applications/KiCad` |
 | Rust-зависимости | | `Cargo.lock`, `firmware/Cargo.lock` | |
 | Конфиг IDF | | `firmware/sdkconfig.defaults` | |
 
-- **Freerouting 2.1.0, а не новее:** версии 2.2–2.6 собраны под Java 25, а 2.1.0 работает на Java 21–24. Для этого релиза GitHub не публикует хеш, поэтому в `bootstrap.sh` записан SHA-256 файла, проверенного 2026-12-09. Запуск без GUI, без API-сервера и без телеметрии (флаги в `hardware/carrier/gen/route.py`).
+- **Freerouting 2.6.0 (обновлён 2026-12-14):** нужна Java 25+. Системная `java` может быть старше, поэтому `bootstrap.sh` ищет JDK 25+ (`java_home`, затем Homebrew `openjdk`) и ставит ссылку `.tools/bin/freerouting-java`. SHA-256 взят из digest релиза на GitHub. Запуск без GUI, без API-сервера, без аналитики и телеметрии (флаги в `hardware/carrier/gen/route.py`).
+- **Ключи настроек Freerouting меняются между версиями.** В 2.6 `router.via_costs` стал `router.scoring.via_costs`, `user_profile.allow_telemetry` стал `profile.allow_telemetry`, `-mp`/`-mt` устарели. На неизвестный ключ Freerouting только пишет предупреждение, поэтому `route.py` падает, если в логе есть «Unknown settings property». В 2.6 автотрассировка однопоточная, потоки влияют только на оптимизатор. Freerouting хранит настройки в `~/Library/Application Support/freerouting/freerouting.json`; флаги командной строки их перекрывают.
 
 `.tools/`, `target/`, `firmware/.embuild/` в `.gitignore`. `just` ставит `.tools/bin` первым в `PATH`. `ldproxy` прописан в `firmware/.cargo/config.toml` относительным путём.
 
 ## Предусловия (ставятся руками один раз)
 `rustup`, `pyenv`, `just`, `git`, `cmake`, `ninja`. Python ставит `just bootstrap` через pyenv.
-Для `just carrier` (плата): KiCad 10 в `/Applications/KiCad` и Java 21 или новее.
+Для `just carrier` (плата): KiCad 10 в `/Applications/KiCad` и Java 25 или новее (`brew install openjdk`; системной она быть не обязана, см. выше).
 - **Почему pyenv, а не uv:** `embuild` вызывает голый `python3` из `PATH` и по его версии называет окружение IDF. Shim-ы pyenv читают `.python-version` везде: в `just`, в голом `cargo`, в IDE. Venv от uv был бы виден только через `just`, а IDE создала бы второе окружение IDF на системном 3.14.
 - Python 3.14 не используем: ESP-IDF 5.5 вышел раньше него.
 

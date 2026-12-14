@@ -158,6 +158,9 @@ class Part:
     datasheet: str = ""
     in_bom: bool = True
     silk_ref: bool = True  # False: reference goes to the Fab layer (dense rows)
+    # True: soldered by hand, not by JLC, even if SMD (hardware/carrier/hand-parts.csv).
+    # Decision 2026-12-14: JLC places only basic parts and the USB-C.
+    hand: bool = False
     extra: Dict[str, str] = field(default_factory=dict)
 
 
@@ -170,16 +173,25 @@ FP_C1206 = "Capacitor_SMD:C_1206_3216Metric"
 FP_SOCKET_2X23 = "carrier:BBB_Socket_2x23"
 FP_TP = "carrier:TestPoint_D1.5"
 FP_HOLE_M25 = "carrier:EVM_Standoff_M2.5"
+FP_HOLE_M3 = "MountingHole:MountingHole_3.2mm_M3"
 
 # BeagleBone Black SRM fig. 70, inches -> mm (docs/04-carrier.md §2.1).
 INCH = 25.4
 P2_PIN1 = (0.800 * INCH, 0.075 * INCH)
 P1_PIN1 = (0.800 * INCH, 1.975 * INCH)
 EVM_HOLES = ((0.575, 0.125), (0.575, 2.025), (3.175, 0.250), (3.175, 1.900))
-BOARD_W = 3.400 * INCH
-BOARD_H = 2.150 * INCH
-# ETH centre under the board: centred between the P1/P2 inner rows and on the board length.
-ETH_CENTRE = (BOARD_W / 2, (0.175 + 1.975) / 2 * INCH)
+CAPE_W = 3.400 * INCH
+CAPE_H = 2.150 * INCH
+# The carrier is larger than the cape on every side: room for 4 M3 case screws at the corners
+# (maintainer request 2026-12-14). All placement stays in cape coordinates; the board edge is
+# at -CASE_MARGIN .. CAPE + CASE_MARGIN.
+CASE_MARGIN = 4.0
+CASE_HOLE_INSET = 3.5  # hole centre to both edges: M3 head 5.5 mm stays 0.75 mm inside the edge
+BOARD = (-CASE_MARGIN, -CASE_MARGIN, CAPE_W + CASE_MARGIN, CAPE_H + CASE_MARGIN)  # x0, y0, x1, y1
+CASE_HOLES = tuple((x, y) for x in (BOARD[0] + CASE_HOLE_INSET, BOARD[2] - CASE_HOLE_INSET)
+                   for y in (BOARD[1] + CASE_HOLE_INSET, BOARD[3] - CASE_HOLE_INSET))
+# ETH centre under the board: centred between the P1/P2 inner rows and on the cape length.
+ETH_CENTRE = (CAPE_W / 2, (0.175 + 1.975) / 2 * INCH)
 
 
 def _two(ref: str, lib: str, value: str, fp: str, a: str, b: str, sch: Tuple[float, float],
@@ -212,7 +224,9 @@ def parts() -> List[Part]:
         Part("J4", "Connector:USB_C_Receptacle_PowerOnly_6P", "USB-C 5V in",
              "Connector_USB:USB_C_Receptacle_GCT_USB4125-xx-x-0190_6P_TopMnt_Horizontal",
              {"A5": "CC1", "B5": "CC2", "A9": "VBUS_IN", "B9": "VBUS_IN", "A12": GND,
-              "B12": GND, "SH": GND}, (50, 200), Place(3.5, 10.8, 270, bottom)),
+              "B12": GND, "SH": GND}, (50, 200),
+             # The receptacle mouth stays at the left board edge (moves with CASE_MARGIN).
+             Place(3.5 - CASE_MARGIN, 10.8, 270, bottom)),
         _two("R1", "Device:R", "5.1k", FP_R0603, "CC1", GND, (80, 200),
              Place(10.5, 9, 90, bottom)),
         _two("R2", "Device:R", "5.1k", FP_R0603, "CC2", GND, (95, 200),
@@ -221,10 +235,14 @@ def parts() -> List[Part]:
              (50, 240), Place(15, 12.3, 0, bottom)),
         _two("J6", "Connector_Generic:Conn_01x02", "Power switch", XH2, "VBUS_IN", "5V_SW",
              (90, 240), Place(24, 12.3, 0, bottom)),
+        # JLC has no basic PTC fuse (jlcsearch 2026-12-14): soldered by hand. An 1812 is easy
+        # to solder and to change after the EVM peak current is measured.
         Part("F1", "Device:Polyfuse", "PTC 2A 1812", "Fuse:Fuse_1812_4532Metric",
              {"1": "5V_SW", "2": V5}, (130, 200), Place(33.5, 11.5, 0, bottom),
-             "TODO(hw): hold current after EVM peak current is measured"),
-        _two("D1", "Device:D_TVS", "SMBJ5.0CA", "Diode_SMD:D_SMB", V5, GND, (160, 200),
+             "TODO(hw): hold current after EVM peak current is measured", hand=True),
+        # Basic at JLC (C7420377). 6.5 V stand-off: no leakage at USB 5.25 V; CC pull-downs
+        # only (R1, R2), so the source stays at 5 V.
+        _two("D1", "Device:D_TVS", "SMBJ6.5CA", "Diode_SMD:D_SMB", V5, GND, (160, 200),
              Place(41, 11.5, 0, bottom)),
         # The EVM has its own 2x 100 uF on the 5 V input (TIDRS01 sheet 2, C32/C43 at J3).
         _two("C1", "Device:C", "22u 25V", FP_C1206, V5, GND, (180, 200),
@@ -240,7 +258,8 @@ def parts() -> List[Part]:
         # Band B, bottom: peripheral connectors.
         Part("J8", "Connector_Generic:Conn_01x04", "AS5600 (Qwiic)",
              "Connector_JST:JST_SH_SM04B-SRSS-TB_1x04-1MP_P1.00mm_Horizontal",
-             {"1": GND, "2": V3, "3": "SDA", "4": "SCL"}, (290, 200), Place(9, 43, 0, bottom)),
+             {"1": GND, "2": V3, "3": "SDA", "4": "SCL"}, (290, 200), Place(9, 43, 0, bottom),
+             hand=True),
         Part("J9", "Connector_Generic:Conn_01x05", "Card: PN532 + switch",
              "Connector_JST:JST_PH_B5B-PH-K_1x05_P2.00mm_Vertical",
              {"1": GND, "2": V3, "3": "SDA", "4": "SCL", "5": "CARD_SW"}, (330, 200),
@@ -278,6 +297,9 @@ def parts() -> List[Part]:
     for i, (hx, hy) in enumerate(EVM_HOLES):
         out.append(Part(f"H{i + 1}", "Mechanical:MountingHole", "EVM M2.5", FP_HOLE_M25, {},
                         (250 + 15 * i, 290), Place(hx * INCH, hy * INCH), in_bom=False))
+    for i, (hx, hy) in enumerate(CASE_HOLES):
+        out.append(Part(f"H{i + 5}", "Mechanical:MountingHole", "Case M3", FP_HOLE_M3, {},
+                        (310 + 15 * i, 290), Place(hx, hy), in_bom=False))
     return out
 
 

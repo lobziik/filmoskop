@@ -15,7 +15,9 @@ picks against the snapshot offline.
      `/capacitors/list.json?package=0805&capacitance=1e-5`;
    - anything: `/api/search?q=<MPN or LCSC>&limit=10`.
    Send a generic User-Agent; no project or personal data in queries.
-2. Prefer, in order: basic, preferred, extended. Each unique extended part costs a loading fee.
+2. JLC places basic parts only, plus `jlc.ALLOWED_EXTENDED` (the USB-C; maintainer decision
+   2026-12-14). No basic part: mark it `hand=True` in design.py and add a row to
+   `hardware/carrier/hand-parts.csv` (Czech shops); `just carrier` checks both.
 3. The JLC package must match the KiCad footprint exactly (body size and pin layout). For
    connectors, compare the KiCad footprint name with the MPN (for example
    `USB_C_Receptacle_GCT_USB4125-xx-x-0190_6P` = `USB4125-GF-A-0190`).

@@ -9,8 +9,9 @@ How:
   mirror of the JLC catalogue, and writes ../jlc/parts.json. Needs network.
 - generate.py calls `check()` offline against that snapshot and `export()` for the order files.
 
-Policy (see .claude/skills/jlc-parts): basic > preferred > extended; through-hole parts are soldered by
-hand and have no LCSC number here.
+Policy (see .claude/skills/jlc-parts; maintainer decision 2026-12-14): JLC places basic parts
+only, plus the USB-C receptacle (ALLOWED_EXTENDED): JLC has no basic USB-C. Through-hole parts
+and parts marked `hand` in design.py are soldered by hand: ../hand-parts.csv lists where to buy.
 """
 
 from __future__ import annotations
@@ -43,7 +44,7 @@ class Pick:
     package: str  # text that must appear in the JLC package field
 
 
-# (value, footprint) -> part. Chosen 2026-12-09 with jlcsearch; basic where JLC has one.
+# (value, footprint) -> part. Chosen 2026-12-09 with jlcsearch; D1 changed to basic 2026-12-14.
 PICKS: Dict[Tuple[str, str], Pick] = {
     ("5.1k", "Resistor_SMD:R_0603_1608Metric"): Pick("C23186", "0603WAF5101T5E", "0603"),
     ("100k", "Resistor_SMD:R_0603_1608Metric"): Pick("C25803", "0603WAF1003T5E", "0603"),
@@ -53,18 +54,18 @@ PICKS: Dict[Tuple[str, str], Pick] = {
     ("4.7u", "Capacitor_SMD:C_0805_2012Metric"): Pick("C1779", "CL21A475KAQNNNE", "0805"),
     ("22u 25V", "Capacitor_SMD:C_1206_3216Metric"): Pick("C12891", "CL31A226KAHNNNE", "1206"),
     ("SS34", "Diode_SMD:D_SMA"): Pick("C8678", "SS34", "SMA"),
-    ("SMBJ5.0CA", "Diode_SMD:D_SMB"): Pick("C133658", "SMBJ5.0CA-TR", "SMB"),
-    ("PTC 2A 1812", "Fuse:Fuse_1812_4532Metric"): Pick("C20812", "SMD1812P200TF16", "1812"),
+    ("SMBJ6.5CA", "Diode_SMD:D_SMB"): Pick("C7420377", "SMBJ6.5CA", "SMB"),
     ("USB-C 5V in",
      "Connector_USB:USB_C_Receptacle_GCT_USB4125-xx-x-0190_6P_TopMnt_Horizontal"):
         Pick("C5246813", "USB4125-GF-A-0190", "SMD"),
-    ("AS5600 (Qwiic)", "Connector_JST:JST_SH_SM04B-SRSS-TB_1x04-1MP_P1.00mm_Horizontal"):
-        Pick("C160404", "SM04B-SRSS-TB(LF)(SN)", "SMD"),
 }
+
+# Extended parts that JLC may place. jlcsearch 2026-12-14: no basic or preferred USB-C
+# receptacle exists, and a USB-C is hard to solder by hand.
+ALLOWED_EXTENDED = {"C5246813"}
 
 # Footprint libraries that JLC places (SMT). Everything else is through-hole: soldered by hand.
 SMT_LIBS = ("Resistor_SMD", "Capacitor_SMD", "Diode_SMD", "Fuse", "Connector_USB")
-SMT_FOOTPRINTS = ("Connector_JST:JST_SH_SM04B-SRSS-TB_1x04-1MP_P1.00mm_Horizontal",)
 
 # CPL rotation offsets added to the KiCad rotation. Source: the community table that
 # yaqwsx/jlcparts users keep (as bundled in kicad-mcp-pro, 2025-04). Chip R/C: 0; SMA/SMB: 180.
@@ -84,7 +85,7 @@ class JlcError(RuntimeError):
 
 def is_smt(footprint: str) -> bool:
     """True if JLC should place this footprint."""
-    return footprint.split(":")[0] in SMT_LIBS or footprint in SMT_FOOTPRINTS
+    return footprint.split(":")[0] in SMT_LIBS
 
 
 def _search(term: str) -> List[Dict[str, Json]]:
@@ -162,8 +163,12 @@ def check(parts: List[Tuple[str, str, str]]) -> List[str]:
             problems.append(f"{line.pick.lcsc}: package {d.get('package')!r} lacks {line.pick.package!r}")
         stock = d.get("stock")
         kind = "basic" if d.get("is_basic") else ("preferred" if d.get("is_preferred") else "extended")
-        if kind == "extended":
+        if kind != "basic":
             extended += 1
+            if line.pick.lcsc not in ALLOWED_EXTENDED:
+                problems.append(f"{line.pick.lcsc} ({line.value}) is {kind}: JLC places basic parts "
+                                f"only, plus {sorted(ALLOWED_EXTENDED)}; pick a basic part or "
+                                f"mark it hand=True in design.py")
         if isinstance(stock, int) and stock < len(line.refs):
             problems.append(f"{line.pick.lcsc}: stock {stock} < {len(line.refs)} needed")
         stock_txt = str(stock) if isinstance(stock, int) else "UNKNOWN (jlcsearch has no stock)"
@@ -171,7 +176,7 @@ def check(parts: List[Tuple[str, str, str]]) -> List[str]:
                       f"{line.value} {','.join(line.refs)}")
     if problems:
         raise JlcError("JLC part check failed:\n" + "\n".join(problems))
-    report.append(f"  extended parts: {extended} (JLC charges a loading fee per unique one)")
+    report.append(f"  non-basic parts: {extended} (allowed: {sorted(ALLOWED_EXTENDED)})")
     return report
 
 
