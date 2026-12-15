@@ -19,6 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import pcbnew  # noqa: E402  (KiCad module, only in KiCad's Python)
 
 import design  # noqa: E402
+import rules  # noqa: E402
 import footprints  # noqa: E402
 from footprints import eth_pin_xy  # noqa: E402
 from keepout import screw_circles  # noqa: E402
@@ -102,6 +103,28 @@ def place_header(fp: pcbnew.FOOTPRINT, pin1: Tuple[float, float]) -> None:
 
 
 ETH_ROTATIONS = (0, 180)
+
+
+def anchored(board: pcbnew.BOARD, place: design.Place, eth_rot: int) -> Tuple[float, float, float]:
+    """Page position and rotation of a part. A part with an ETH anchor turns with the ETH.
+
+    Without an anchor: the cape position. With one: the anchor pad position plus the offset,
+    both turned by `eth_rot` (the ETH must be on the board already).
+    """
+    if place.anchor is None:
+        x, y = to_page(place.x, place.y)
+        return x, y, place.rot
+    ref, pad_number = place.anchor
+    if ref != "J3":
+        raise BoardError(f"anchor {place.anchor}: only ETH (J3) pads can anchor a part")
+    fp = board.FindFootprintByReference(ref)
+    pad = None if fp is None else fp.FindPadByNumber(pad_number)
+    if pad is None:
+        raise BoardError(f"anchor {place.anchor} not on the board: place J3 first")
+    sign = 1 if eth_rot == 0 else -1
+    ax, ay = pcbnew.ToMM(pad.GetPosition().x), pcbnew.ToMM(pad.GetPosition().y)
+    # Cape offset (Y up) to page offset (Y down), turned with the ETH.
+    return ax + sign * place.x, ay - sign * place.y, (place.rot + eth_rot) % 360
 
 
 def place_eth(fp: pcbnew.FOOTPRINT, centre: Tuple[float, float], rot: int) -> None:
@@ -251,6 +274,9 @@ def gnd_zone(board: pcbnew.BOARD, net: pcbnew.NETINFO_ITEM, layer: int) -> None:
     zone.SetNet(net)
     zone.SetPadConnection(pcbnew.ZONE_CONNECTION_FULL)
     zone.SetIslandRemovalMode(pcbnew.ISLAND_REMOVAL_MODE_ALWAYS)
+    # KiCad's zone default is 0.5 mm: in a 2.54 mm pin field that leaves 0.04 mm between the
+    # cut-outs, so the plane vanished between socket pins (2026-12-14). Use the rule value.
+    zone.SetLocalClearance(pcbnew.FromMM(rules.CLEARANCE))
     poly = zone.Outline()
     poly.NewOutline()
     x0, y0, x1, y1 = design.BOARD
@@ -283,6 +309,7 @@ def build(project: Path, net_file: Path, layers: int, eth_rot: int) -> None:
             # Set before the flip: flipping a bottom part moves F.Fab to B.Fab.
             fp.Reference().SetLayer(pcbnew.F_Fab)
         silk_to_jlc(fp)
+        fp.SetDNP(part.dnp)  # same flag as the symbol: schematic parity
         board.Add(fp)
         if part.ref in ("J1", "J2"):
             place_header(fp, (part.place.x, part.place.y))
@@ -294,8 +321,9 @@ def build(project: Path, net_file: Path, layers: int, eth_rot: int) -> None:
         elif part.ref == "J3":
             place_eth(fp, (part.place.x, part.place.y), eth_rot)
         else:
-            fp.SetPosition(vec(*to_page(part.place.x, part.place.y)))
-            fp.SetOrientationDegrees(part.place.rot)
+            x, y, rot = anchored(board, part.place, eth_rot)
+            fp.SetPosition(vec(x, y))
+            fp.SetOrientationDegrees(rot)
             if part.place.bottom:
                 fp.Flip(fp.GetPosition(), pcbnew.FLIP_DIRECTION_TOP_BOTTOM)
         wanted = pin_nets.get(part.ref, {})

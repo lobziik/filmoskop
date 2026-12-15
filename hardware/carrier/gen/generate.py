@@ -200,8 +200,9 @@ def main(v: Variant) -> int:
     print(f"== variant {v.name}: {v.root}")
     v.build.mkdir(parents=True, exist_ok=True)
     parts = design.parts()
-    # JLC places only in-BOM parts that are not marked for hand soldering.
-    bom_parts = [(p.ref, p.value, p.footprint) for p in parts if p.in_bom and not p.hand]
+    # JLC places only in-BOM parts that are fitted and not marked for hand soldering.
+    bom_parts = [(p.ref, p.value, p.footprint) for p in parts
+                 if p.in_bom and not p.hand and not p.dnp]
     handparts.check(parts, HAND_CSV)
     for line in jlc.check(bom_parts):
         print(line)

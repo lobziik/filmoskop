@@ -41,10 +41,12 @@ CLEARANCE = 0.2  # mm, every net class (kicad-druid "JLCPCB: Pad to Trace")
 # each Freerouting attempt. KiCad does not check the class width itself, and Freerouting 2.6
 # can route a class narrower (seen 2026-12-14: VBUS_IN at 0.15 mm without neckdown, a signal
 # at 0.112 mm with neckdown). The minimums allow the short neckdown into a small pad:
-# - Power 0.7: the USB-C VBUS pads take a 0.76 mm entry; the EVM needs up to 3 A.
+# - Power 0.6: Freerouting necks VBUS_IN to 0.6 mm at the USB-C, whose VBUS pads are 0.76 mm
+#   wide with 0.45 mm gaps (2026-12-14). F1 holds 2 A; 0.6 mm of 1 oz outer copper carries
+#   about 2 A at 10 degC rise (IPC-2221), and the neck is short.
 # - Supply3V3, Ground 0.3: under 0.5 A on tracks (GND also has pours and planes).
 # - Default 0.15: the signal width.
-MIN_WIDTH = {"Default": 0.15, "Power": 0.7, "Supply3V3": 0.3, "Ground": 0.3}
+MIN_WIDTH = {"Default": 0.15, "Power": 0.6, "Supply3V3": 0.3, "Ground": 0.3}
 DRC_DIR = Path(__file__).resolve().parents[1] / "jlc" / "drc"
 UPSTREAM_DRU = {2: "JLCPCB-2L-1oz.kicad_dru", 4: "JLCPCB-4L-1oz.kicad_dru"}
 

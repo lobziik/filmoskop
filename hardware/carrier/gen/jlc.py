@@ -49,6 +49,7 @@ PICKS: Dict[Tuple[str, str], Pick] = {
     ("5.1k", "Resistor_SMD:R_0603_1608Metric"): Pick("C23186", "0603WAF5101T5E", "0603"),
     ("100k", "Resistor_SMD:R_0603_1608Metric"): Pick("C25803", "0603WAF1003T5E", "0603"),
     ("100", "Resistor_SMD:R_0603_1608Metric"): Pick("C22775", "0603WAF1000T5E", "0603"),
+    ("33", "Resistor_SMD:R_0603_1608Metric"): Pick("C23140", "0603WAF330JT5E", "0603"),
     ("100n", "Capacitor_SMD:C_0603_1608Metric"): Pick("C14663", "CC0603KRX7R9BB104", "0603"),
     ("10u", "Capacitor_SMD:C_0805_2012Metric"): Pick("C15850", "CL21A106KAYNNNE", "0805"),
     ("4.7u", "Capacitor_SMD:C_0805_2012Metric"): Pick("C1779", "CL21A475KAQNNNE", "0805"),

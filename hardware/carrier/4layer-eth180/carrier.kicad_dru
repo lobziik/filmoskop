@@ -288,7 +288,7 @@
 # rules.MIN_WIDTH: smallest track of class Power.
 (rule "Filmoskop: Power Track Width"
 	(condition "A.Type == 'Track' && A.hasNetclass('Power')")
-	(constraint track_width (min 0.7mm))
+	(constraint track_width (min 0.6mm))
 )
 
 # rules.MIN_WIDTH: smallest track of class Supply3V3.

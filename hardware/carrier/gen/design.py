@@ -81,7 +81,9 @@ def eth_nets() -> Dict[str, Optional[str]]:
     for pin, name in ETH_NAMES.items():
         nets[str(pin)] = GND if name == "GND" else None
     for v in VIDEO:
-        nets[str(v.eth_pin)] = v.signal  # straight to EVM P1, no series resistor (rev A)
+        nets[str(v.eth_pin)] = v.signal  # straight to EVM P1; PCLK is the exception below
+    # PCLK goes through R5 (33 ohm source termination next to the ETH pin, 2026-12-14).
+    nets["26"] = "PCLK_SRC"
     nets.update({
         "15": "PROJ_ON_EXT",
         "16": "SCL",
@@ -114,6 +116,9 @@ def p1_nets() -> Dict[str, Optional[str]]:
     for v in VIDEO:
         nets[str(v.p1_pin)] = v.signal
     nets["26"] = "INIT_DONE"
+    # DLPC DATEN_CMD has no resistor on the EVM (TIDRS01 sheet 3/6); auto framing makes DATEN
+    # inside the DLPC (DLPU013 §2.4.1.12.5). R6 (not fitted) can pull the input low later.
+    nets["30"] = "DATAEN"
     return nets
 
 
@@ -140,6 +145,9 @@ class Place:
     y: float
     rot: float = 0.0
     bottom: bool = False
+    # (ref, pad): x/y are an offset from that pad for ETH rotation 0. pcb.py turns the offset
+    # and `rot` with the ETH, so the part stays next to the same ETH pin in every variant.
+    anchor: Optional[Tuple[str, str]] = None
 
 
 @dataclass(frozen=True)
@@ -209,7 +217,7 @@ def parts() -> List[Part]:
     Top side: the EVM sockets and standoffs only. Bottom side: the ETH, all connectors and
     every SMD part, so JLCPCB assembles one side. Band A between P2 and the ETH (y 6..16):
     power. Band B between the ETH and P1 (y 39..48): peripheral connectors. Video lines go
-    straight from the ETH pads to P1 (no series resistors). Placement is a draft.
+    straight from the ETH pads to P1; only PCLK has a series resistor (R5). Placement is a draft.
     """
     bottom = True
     out: List[Part] = [
@@ -231,8 +239,6 @@ def parts() -> List[Part]:
              Place(10.5, 9, 90, bottom)),
         _two("R2", "Device:R", "5.1k", FP_R0603, "CC2", GND, (95, 200),
              Place(10.5, 14, 90, bottom)),
-        _two("J5", "Connector_Generic:Conn_01x02", "5V in (spare)", XH2, "VBUS_IN", GND,
-             (50, 240), Place(15, 12.3, 0, bottom)),
         _two("J6", "Connector_Generic:Conn_01x02", "Power switch", XH2, "VBUS_IN", "5V_SW",
              (90, 240), Place(24, 12.3, 0, bottom)),
         # JLC has no basic PTC fuse (jlcsearch 2026-12-14): soldered by hand. An 1812 is easy
@@ -255,6 +261,13 @@ def parts() -> List[Part]:
         Part("D2", "Device:D_Schottky", "SS34", "Diode_SMD:D_SMA", {"1": "VSYS", "2": V5},
              (200, 240), Place(79, 13.5, 0, bottom),
              "Stops ETH USB power from feeding the EVM rail"),
+        # PCLK source termination (review 2026-12-14): 33 ohm next to ETH pin 26, under the ETH
+        # (chip R only there). ~60 ohm line, ~25-30 ohm GPIO driver.
+        _two("R5", "Device:R", "33", FP_R0603, "PCLK_SRC", "PCLK", (240, 240),
+             Place(0, -3.3, 90, bottom, anchor=("J3", "26")), "PCLK source termination"),
+        # DATEN pull-down pad, not fitted (DNP): fit 10k only if the DLPC needs a defined level.
+        Part("R6", "Device:R", "10k", FP_R0603, {"1": "DATAEN", "2": GND}, (255, 240),
+             Place(P1_PIN1[0] + 14 * 2.54, 56.0, 90, bottom), "DNP: DATEN pull-down", dnp=True),
         # Band B, bottom: peripheral connectors.
         Part("J8", "Connector_Generic:Conn_01x04", "AS5600 (Qwiic)",
              "Connector_JST:JST_SH_SM04B-SRSS-TB_1x04-1MP_P1.00mm_Horizontal",
@@ -285,14 +298,17 @@ def parts() -> List[Part]:
         _two("C5", "Device:C", "100n", FP_C0603, V3, GND, (265, 240),
              Place(P2_PIN1[0] + 6, 7.4, 0, bottom)),
     ]
-    # Test points: 6 x 2 at 4.1 mm pitch, so the 1.0 mm references (JLC minimum) do not touch.
-    # Rows 39.8 / 43.6: clear of the ETH socket silk below and the H4 standoff hole above.
-    tps = [("5V_SW", "TP1"), (V5, "TP2"), ("VSYS", "TP3"), (V3, "TP4"), (GND, "TP5"),
-           (GND, "TP6"), ("SDA", "TP7"), ("SCL", "TP8"), ("PCLK", "TP9"), ("VSYNC", "TP10"),
-           ("PROJ_ON_EXT", "TP11"), ("INIT_DONE", "TP12")]
-    for i, (net, ref) in enumerate(tps):
-        out.append(Part(ref, "Connector:TestPoint", net, FP_TP, {"1": net}, (40 + 15 * i, 290),
-                        Place(59.3 + 4.1 * (i % 6), 39.8 + 3.8 * (i // 6), 0, bottom),
+    # Test points: 5 x 2 at 4.1 mm pitch. The silkscreen shows the value: a net name of at most
+    # 4 characters, 1.0 mm high (JLC minimum), about 3.9 mm wide. Rows 39.8 / 43.6: clear of
+    # the ETH socket silk below and the H4 standoff hole above. No test point on PCLK or VSYNC:
+    # a pad there is a 20 mm stub (review 2026-12-14); probe the P1 socket tails (P1.28, P1.27).
+    tps = [("5V_SW", "5VSW"), (V5, "5V"), ("VSYS", "VSYS"), (V3, "3V3"), (GND, "GND"),
+           (GND, "GND"), ("SDA", "SDA"), ("SCL", "SCL"), ("PROJ_ON_EXT", "PROJ"),
+           ("INIT_DONE", "INIT")]
+    for i, (net, label) in enumerate(tps):
+        out.append(Part(f"TP{i + 1}", "Connector:TestPoint", label, FP_TP, {"1": net},
+                        (40 + 15 * i, 290),
+                        Place(59.3 + 4.1 * (i % 5), 39.8 + 3.8 * (i // 5), 0, bottom),
                         in_bom=False))
     for i, (hx, hy) in enumerate(EVM_HOLES):
         out.append(Part(f"H{i + 1}", "Mechanical:MountingHole", "EVM M2.5", FP_HOLE_M25, {},

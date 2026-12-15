@@ -5,8 +5,8 @@
 	(layer "F.Cu")
 	(descr "SMD test pad, 1.5 mm, silkscreen to JLC minimums")
 	(property "Reference" "REF**"
-		(at 0 1.8 0)
-		(layer "F.SilkS")
+		(at 0 -1.8 0)
+		(layer "F.Fab")
 		(effects
 			(font
 				(size 1 1)
@@ -15,8 +15,8 @@
 		)
 	)
 	(property "Value" "TestPoint"
-		(at 0 -1.8 0)
-		(layer "F.Fab")
+		(at 0 1.8 0)
+		(layer "F.SilkS")
 		(effects
 			(font
 				(size 1 1)

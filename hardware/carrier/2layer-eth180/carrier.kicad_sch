@@ -5384,9 +5384,15 @@
 		)
 		(uuid "458afd80-7614-5b46-a747-e5f5da71d22c")
 	)
-	(no_connect
-		(at 77.47 97.79)
-		(uuid "9a35d992-2a9a-5465-8f8c-4af9e09c6fa7")
+	(label "DATAEN"
+		(at 77.47 97.79 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "a00e1917-cbc9-5471-b76d-6248dc14f8df")
 	)
 	(label "B7"
 		(at 77.47 100.33 0)
@@ -6414,7 +6420,7 @@
 		)
 		(uuid "ea19f8ae-41ab-5927-9d72-a81655ef98e5")
 	)
-	(label "PCLK"
+	(label "PCLK_SRC"
 		(at 288.29 101.6 0)
 		(effects
 			(font
@@ -6799,93 +6805,6 @@
 			(justify right bottom)
 		)
 		(uuid "789b0b96-8470-5176-a7c3-dcb56187c4af")
-	)
-	(symbol
-		(lib_id "Connector_Generic:Conn_01x02")
-		(at 49.53 240.03 0)
-		(unit 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(dnp no)
-		(uuid "416d677e-00bd-5ae0-aeeb-fad2c3fa7e8e")
-		(property "Reference" "J5"
-			(at 49.53 236.22 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "5V in (spare)"
-			(at 49.53 243.84 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" "Connector_JST:JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical"
-			(at 49.53 240.03 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(property "Datasheet" ""
-			(at 49.53 240.03 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(property "Description" ""
-			(at 49.53 240.03 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(pin "1"
-			(uuid "53d60008-a49e-5688-978e-04142d9ec0bc")
-		)
-		(pin "2"
-			(uuid "9143fd6e-23cc-5829-b500-dbe854d299a4")
-		)
-		(instances
-			(project "carrier"
-				(path "/2789fa05-9806-555a-b199-3c59c0bd0b92"
-					(reference "J5")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(label "VBUS_IN"
-		(at 44.45 240.03 180)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right bottom)
-		)
-		(uuid "2eb4160a-b014-555b-9d17-7bff1215ca6c")
-	)
-	(label "GND"
-		(at 44.45 242.57 180)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right bottom)
-		)
-		(uuid "21479952-64cf-510d-a6ff-c713923b9719")
 	)
 	(symbol
 		(lib_id "Connector_Generic:Conn_01x02")
@@ -7582,6 +7501,180 @@
 			(justify left bottom)
 		)
 		(uuid "fcef4fe0-bb52-5d58-b184-83fe669aac41")
+	)
+	(symbol
+		(lib_id "Device:R")
+		(at 240.03 240.03 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "174c17b8-a197-5981-8d8c-88067c3184c7")
+		(property "Reference" "R5"
+			(at 240.03 236.22 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "33"
+			(at 240.03 243.84 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+			(at 240.03 240.03 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Datasheet" ""
+			(at 240.03 240.03 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Description" "PCLK source termination"
+			(at 240.03 240.03 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(pin "1"
+			(uuid "d0234d5d-115a-514b-ace5-cd460271164b")
+		)
+		(pin "2"
+			(uuid "8ac5fbfe-cb33-5a4e-b23c-1d2d7dae158d")
+		)
+		(instances
+			(project "carrier"
+				(path "/2789fa05-9806-555a-b199-3c59c0bd0b92"
+					(reference "R5")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(label "PCLK_SRC"
+		(at 240.03 236.22 90)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "b6b5ff5e-2c27-55ef-93cd-b59c46381f7b")
+	)
+	(label "PCLK"
+		(at 240.03 243.84 270)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "3eea67d5-0329-5d8d-b973-9bff98edd9a6")
+	)
+	(symbol
+		(lib_id "Device:R")
+		(at 255.27 240.03 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp yes)
+		(uuid "98c0d1f7-537c-5308-a248-b6a48829e3ae")
+		(property "Reference" "R6"
+			(at 255.27 236.22 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "10k"
+			(at 255.27 243.84 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+			(at 255.27 240.03 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Datasheet" ""
+			(at 255.27 240.03 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Description" "DNP: DATEN pull-down"
+			(at 255.27 240.03 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(pin "1"
+			(uuid "12b2a8b9-75be-5f1c-a2d2-19e34e57f33f")
+		)
+		(pin "2"
+			(uuid "b7c27ace-2946-55bc-bc54-e3276a28810b")
+		)
+		(instances
+			(project "carrier"
+				(path "/2789fa05-9806-555a-b199-3c59c0bd0b92"
+					(reference "R6")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(label "DATAEN"
+		(at 255.27 236.22 90)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "b7f16bc3-6895-5e95-a56d-1f455295a22f")
+	)
+	(label "GND"
+		(at 255.27 243.84 270)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "c27c7912-c3d3-5f1f-b5a6-9c35bcc96145")
 	)
 	(symbol
 		(lib_id "Connector_Generic:Conn_01x04")
@@ -8648,7 +8741,7 @@
 				)
 			)
 		)
-		(property "Value" "5V_SW"
+		(property "Value" "5VSW"
 			(at 39.37 293.37 0)
 			(effects
 				(font
@@ -8722,7 +8815,7 @@
 				)
 			)
 		)
-		(property "Value" "+5V"
+		(property "Value" "5V"
 			(at 54.61 293.37 0)
 			(effects
 				(font
@@ -8870,7 +8963,7 @@
 				)
 			)
 		)
-		(property "Value" "+3V3"
+		(property "Value" "3V3"
 			(at 85.09 293.37 0)
 			(effects
 				(font
@@ -9240,7 +9333,7 @@
 				)
 			)
 		)
-		(property "Value" "PCLK"
+		(property "Value" "PROJ"
 			(at 160.02 293.37 0)
 			(effects
 				(font
@@ -9287,7 +9380,7 @@
 			)
 		)
 	)
-	(label "PCLK"
+	(label "PROJ_ON_EXT"
 		(at 160.02 289.56 270)
 		(effects
 			(font
@@ -9314,7 +9407,7 @@
 				)
 			)
 		)
-		(property "Value" "VSYNC"
+		(property "Value" "INIT"
 			(at 175.26 293.37 0)
 			(effects
 				(font
@@ -9361,7 +9454,7 @@
 			)
 		)
 	)
-	(label "VSYNC"
+	(label "INIT_DONE"
 		(at 175.26 289.56 270)
 		(effects
 			(font
@@ -9370,154 +9463,6 @@
 			(justify right bottom)
 		)
 		(uuid "647d2eca-5674-534b-b556-e26bf950f6d2")
-	)
-	(symbol
-		(lib_id "Connector:TestPoint")
-		(at 190.5 289.56 0)
-		(unit 1)
-		(exclude_from_sim no)
-		(in_bom no)
-		(on_board yes)
-		(dnp no)
-		(uuid "0824185f-402b-5118-b253-5fa01110196e")
-		(property "Reference" "TP11"
-			(at 190.5 285.75 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "PROJ_ON_EXT"
-			(at 190.5 293.37 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" "carrier:TestPoint_D1.5"
-			(at 190.5 289.56 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(property "Datasheet" ""
-			(at 190.5 289.56 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(property "Description" ""
-			(at 190.5 289.56 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(pin "1"
-			(uuid "8645d674-4ded-5320-a89f-295f6bec92e4")
-		)
-		(instances
-			(project "carrier"
-				(path "/2789fa05-9806-555a-b199-3c59c0bd0b92"
-					(reference "TP11")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(label "PROJ_ON_EXT"
-		(at 190.5 289.56 270)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right bottom)
-		)
-		(uuid "a72ef7cb-e961-5372-bf9b-ed3821b6ffbe")
-	)
-	(symbol
-		(lib_id "Connector:TestPoint")
-		(at 204.47 289.56 0)
-		(unit 1)
-		(exclude_from_sim no)
-		(in_bom no)
-		(on_board yes)
-		(dnp no)
-		(uuid "0cd153d4-4f42-51f2-9df8-82ce22a6f3c6")
-		(property "Reference" "TP12"
-			(at 204.47 285.75 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "INIT_DONE"
-			(at 204.47 293.37 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" "carrier:TestPoint_D1.5"
-			(at 204.47 289.56 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(property "Datasheet" ""
-			(at 204.47 289.56 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(property "Description" ""
-			(at 204.47 289.56 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(pin "1"
-			(uuid "a9406b7a-6fe0-5205-b852-d8b32af7f7b3")
-		)
-		(instances
-			(project "carrier"
-				(path "/2789fa05-9806-555a-b199-3c59c0bd0b92"
-					(reference "TP12")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(label "INIT_DONE"
-		(at 204.47 289.56 270)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right bottom)
-		)
-		(uuid "d8592af4-0950-5c04-9854-89283059d48c")
 	)
 	(symbol
 		(lib_id "Mechanical:MountingHole")

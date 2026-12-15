@@ -22,7 +22,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path
-from typing import List, Set, Tuple
+from typing import Callable, List, Set, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -45,6 +45,7 @@ NPTH_GAP = 0.6  # from an NPTH hole edge: via copper 0.3 + rules.PROJECT_DRU 0.2
 # in FR4 (~150 mm/ns); 5 mm is under 2 % of that, so the extra loop has no effect at the
 # 15 MHz pixel clock.
 RETURN_MAX = 5.0
+VIDEO_NETS = {f"/{v.signal}" for v in design.VIDEO} | {"/PCLK_SRC"}
 EDGE = 0.6
 # Freerouting 2.6.0 setting keys (its freerouting.json). It logs "Unknown settings property"
 # for a wrong key and goes on, so a renamed key fails silently: check the log after an update.
@@ -95,6 +96,33 @@ def free(x: float, y: float, r: float, boxes: List[Tuple[float, float, float, fl
     return True
 
 
+def plane_check(board: pcbnew.BOARD) -> Callable[[float, float], bool]:
+    """Fills the GND planes and returns a test: does a via at (x, y) land in both plane fills?
+
+    A spot can be clear of other copper and still sit in a plane cut-out (an island between
+    socket pins); a via there connects to nothing (seen 2026-12-14). The test samples the
+    centre and a ring just outside the via. On a board without planes it always passes.
+    """
+    planes = [z for z in board.Zones() if not z.GetIsRuleArea() and z.GetNetname() == GND
+              and (z.IsOnLayer(pcbnew.In1_Cu) or z.IsOnLayer(pcbnew.In2_Cu))]
+    if not planes:
+        return lambda x, y: True
+    board.BuildConnectivity()
+    pcbnew.ZONE_FILLER(board).Fill(board.Zones())
+    r = VIA_D / 2 + 0.1
+    ring = [(0.0, 0.0)] + [(r * math.cos(k * math.pi / 4), r * math.sin(k * math.pi / 4))
+                           for k in range(8)]
+
+    def covered(x: float, y: float) -> bool:
+        for layer in (pcbnew.In1_Cu, pcbnew.In2_Cu):
+            for dx, dy in ring:
+                p = pcbnew.VECTOR2I(pcbnew.FromMM(x + dx), pcbnew.FromMM(y + dy))
+                if not any(z.IsOnLayer(layer) and z.HitTestFilledArea(layer, p) for z in planes):
+                    return False
+        return True
+    return covered
+
+
 def stitch_gnd(board: pcbnew.BOARD) -> int:
     """Adds a via next to every SMD GND pad. Returns the number of vias. Raises if a pad has no room."""
     net = board.FindNet(GND)
@@ -104,6 +132,7 @@ def stitch_gnd(board: pcbnew.BOARD) -> int:
     ebb = board.GetBoardEdgesBoundingBox()
     edge = (mm(ebb.GetLeft()), mm(ebb.GetTop()), mm(ebb.GetRight()), mm(ebb.GetBottom()))
     screws = screw_circles(board)
+    on_planes = plane_check(board)
     count = 0
     stuck: List[str] = []
     for fp in board.GetFootprints():
@@ -120,6 +149,8 @@ def stitch_gnd(board: pcbnew.BOARD) -> int:
                     a = 2 * math.pi * k / 16
                     vx, vy = px + dist * math.cos(a), py + dist * math.sin(a)
                     if not free(vx, vy, VIA_D / 2, boxes, net.GetNetCode(), edge, screws):
+                        continue
+                    if not on_planes(vx, vy):
                         continue
                     via = pcbnew.PCB_VIA(board)
                     via.SetPosition(pcbnew.VECTOR2I(pcbnew.FromMM(vx), pcbnew.FromMM(vy)))
@@ -233,24 +264,26 @@ class _Copper:
                    for h, _, net in self.holes)
 
 
-def return_vias(board: pcbnew.BOARD, video: Set[str]) -> Tuple[int, List[str]]:
-    """Adds a GND via within RETURN_MAX of every signal via that has no GND return near it.
+def plan_return_vias(board: pcbnew.BOARD,
+                     video: Set[str]) -> Tuple[List[Point], List[str], List[str]]:
+    """Finds a GND via spot within RETURN_MAX of every signal via without a GND return near it.
 
     With GND on In1 and In2, a signal that changes from F.Cu to B.Cu changes its reference
-    plane; the return current crosses through the nearest GND via. Returns (vias added,
-    non-video vias without room). Raises if a video via gets no return via.
+    plane; the return current crosses through the nearest GND via. Changes nothing on the
+    board. Returns (spots, video vias without room, other vias without room).
     """
     net = board.FindNet(GND)
     if net is None:
         raise RouteError(f"net {GND} not on the board")
     copper = _Copper(board, net.GetNetCode())
     screws = screw_circles(board)
+    on_planes = plane_check(board)
     ebb = board.GetBoardEdgesBoundingBox()
     x0, y0 = mm(ebb.GetLeft()) + EDGE + VIA_D / 2, mm(ebb.GetTop()) + EDGE + VIA_D / 2
     x1, y1 = mm(ebb.GetRight()) - EDGE - VIA_D / 2, mm(ebb.GetBottom()) - EDGE - VIA_D / 2
     signal_vias = [t for t in board.GetTracks()
                    if t.Type() == pcbnew.PCB_VIA_T and t.GetNetCode() != net.GetNetCode()]
-    added = 0
+    spots: List[Point] = []
     stuck_video: List[str] = []
     stuck_other: List[str] = []
     for sv in signal_vias:
@@ -263,7 +296,7 @@ def return_vias(board: pcbnew.BOARD, video: Set[str]) -> Tuple[int, List[str]]:
                 a = 2 * math.pi * k / 24
                 p = (c[0] + dist * math.cos(a), c[1] + dist * math.sin(a))
                 if (x0 <= p[0] <= x1 and y0 <= p[1] <= y1 and not inside(p[0], p[1], VIA_D / 2, screws)
-                        and copper.fits(p)):
+                        and copper.fits(p) and on_planes(p[0], p[1])):
                     spot = p
                     break
             if spot is not None:
@@ -272,19 +305,24 @@ def return_vias(board: pcbnew.BOARD, video: Set[str]) -> Tuple[int, List[str]]:
         if spot is None:
             (stuck_video if sv.GetNetname() in video else stuck_other).append(name)
             continue
+        spots.append(spot)
+        copper.add_via(spot, VIA_D / 2, VIA_HOLE_R, net.GetNetCode())
+    return spots, stuck_video, stuck_other
+
+
+def add_gnd_vias(board: pcbnew.BOARD, spots: List[Point]) -> None:
+    """Adds locked GND vias at `spots` (mm, page coordinates)."""
+    net = board.FindNet(GND)
+    if net is None:
+        raise RouteError(f"net {GND} not on the board")
+    for x, y in spots:
         via = pcbnew.PCB_VIA(board)
-        via.SetPosition(pcbnew.VECTOR2I(pcbnew.FromMM(spot[0]), pcbnew.FromMM(spot[1])))
+        via.SetPosition(pcbnew.VECTOR2I(pcbnew.FromMM(x), pcbnew.FromMM(y)))
         via.SetWidth(pcbnew.FromMM(VIA_D))
         via.SetDrill(pcbnew.FromMM(VIA_DRILL))
         via.SetNet(net)
         via.SetLocked(True)
         board.Add(via)
-        copper.add_via(spot, VIA_D / 2, VIA_HOLE_R, net.GetNetCode())
-        added += 1
-    if stuck_video:
-        raise RouteError(f"no room for a GND return via within {RETURN_MAX} mm of: "
-                         + ", ".join(stuck_video))
-    return added, stuck_other
 
 
 def gnd_pour(board: pcbnew.BOARD, layer: int) -> None:
@@ -296,6 +334,7 @@ def gnd_pour(board: pcbnew.BOARD, layer: int) -> None:
     zone.SetNet(net)
     zone.SetPadConnection(pcbnew.ZONE_CONNECTION_THERMAL)
     zone.SetIslandRemovalMode(pcbnew.ISLAND_REMOVAL_MODE_ALWAYS)
+    zone.SetLocalClearance(pcbnew.FromMM(rules.CLEARANCE))  # not KiCad's 0.5 mm default
     zone.SetAssignedPriority(1)
     poly = zone.Outline()
     poly.NewOutline()
@@ -325,14 +364,14 @@ def export_dsn(board: pcbnew.BOARD, dsn: Path, plane: bool) -> None:
 
 # Freerouting 2.6.0 routes in one thread; the thread count changes only the optimizer, which
 # can still give a different result. Each attempt starts from an empty board.
-# (optimizer threads, start ripup cost). Freerouting 2.6 routes in one thread, so a repeat with
-# the same settings gives the same board; the ripup cost changes the autorouter result.
-ATTEMPTS = ((4, 100), (8, 200), (4, 50), (4, 400))
-# Freerouting via cost (its default is 50). Both variants route signals on F.Cu and B.Cu only
+# (optimizer threads, start ripup cost, via cost). Freerouting 2.6 routes in one thread, so a
+# repeat with the same settings gives the same board; ripup and via cost change the result.
+# Via cost 50 is Freerouting's default; both variants route signals on F.Cu and B.Cu only
 # (4 layers: In1/In2 are GND planes), so vias are the only way to cross. 200 on 4 layers pushed
-# tracks into narrow gaps (0.112 mm neckdown, 2026-12-14). Freerouting 2.1.0 never applied this
-# setting, so every board before 2026-12-14 was routed with 50 too.
-VIA_COSTS = {2: 50, 4: 50}
+# tracks into narrow gaps (0.112 mm neckdown, 2026-12-14). Freerouting 2.1.0 never applied the
+# via cost, so every board before 2026-12-14 was routed with 50.
+ATTEMPTS = ((4, 100, 50), (8, 200, 50), (4, 50, 50), (4, 400, 50),
+            (4, 100, 35), (4, 100, 80), (8, 800, 50), (4, 25, 50))
 
 
 _SUMMARY = re.compile(r"Auto-routing stage completed:.*\((\d+) unrouted and \d+ violations\)")
@@ -369,14 +408,14 @@ def _unconnected(board: pcbnew.BOARD) -> int:
 ROUNDS = 3  # Freerouting passes per attempt; each pass starts from the routes already in KiCad
 
 
-def _run_freerouting(java: Path, jar: Path, dsn: Path, ses: Path, attempt: Tuple[int, int],
-                     layers: int, tag: str) -> int:
+def _run_freerouting(java: Path, jar: Path, dsn: Path, ses: Path, attempt: Tuple[int, int, int],
+                     tag: str) -> int:
     """One Freerouting run. Returns its own unrouted count. Raises if it fails to run."""
     log = dsn.with_name(f"freerouting-{tag}.log")
     ses.unlink(missing_ok=True)
     cmd = [str(java), "-jar", str(jar), "-de", str(dsn), "-do", str(ses),
            f"--router.max_threads={attempt[0]}", f"--router.scoring.start_ripup_costs={attempt[1]}",
-           f"--router.scoring.via_costs={VIA_COSTS[layers]}",
+           f"--router.scoring.via_costs={attempt[2]}",
            *FREEROUTING_FLAGS]
     with log.open("w", encoding="utf-8") as out:
         res = subprocess.run(cmd, stdout=out, stderr=subprocess.STDOUT, check=False)
@@ -386,20 +425,22 @@ def _run_freerouting(java: Path, jar: Path, dsn: Path, ses: Path, attempt: Tuple
 
 
 def freeroute(board: pcbnew.BOARD, java: Path, jar: Path, dsn: Path, ses: Path, layers: int,
-              plane: bool) -> str:
+              plane: bool) -> Tuple[str, int, List[str]]:
     """Routes until KiCad's own connectivity shows no gap. Returns a short description.
 
     Freerouting's own "complete" is not enough: its session can import with gaps (seen
     2026-12-09 on the 2-layer board). So each round is imported and checked; a later round
     starts from the routes already on the board and fills the gaps. An attempt that still has
-    gaps after ROUNDS is removed before the next thread count. Raises if no attempt is complete.
+    gaps after ROUNDS is removed before the next thread count. With GND planes an attempt also
+    needs a return via spot next to every video via (plan_return_vias). Returns (description,
+    return vias added, non-video vias without a return via). Raises if no attempt is complete.
     """
     results: List[str] = []
     for attempt in ATTEMPTS:
-        tag = f"mt{attempt[0]}-rip{attempt[1]}"
+        tag = f"mt{attempt[0]}-rip{attempt[1]}-via{attempt[2]}"
         for rnd in range(1, ROUNDS + 1):
             export_dsn(board, dsn, plane)
-            left = _run_freerouting(java, jar, dsn, ses, attempt, layers, f"{tag}-r{rnd}")
+            left = _run_freerouting(java, jar, dsn, ses, attempt, f"{tag}-r{rnd}")
             if not pcbnew.ImportSpecctraSES(board, str(ses)):
                 raise RouteError(f"Specctra SES import failed ({ses})")
             remove_dangling(board)
@@ -408,10 +449,19 @@ def freeroute(board: pcbnew.BOARD, java: Path, jar: Path, dsn: Path, ses: Path, 
                 results.append(f"{tag} round {rnd}: tracks under rules.MIN_WIDTH: {narrow}")
                 break  # a later round keeps these tracks: start the next attempt
             gaps = _unconnected(board)
-            if gaps == 0:
-                return f"{tag}, round {rnd}"
-            results.append(f"{tag} round {rnd}: Freerouting {left} unrouted, "
-                           f"KiCad {gaps} unconnected")
+            if gaps:
+                results.append(f"{tag} round {rnd}: Freerouting {left} unrouted, "
+                               f"KiCad {gaps} unconnected")
+                continue
+            if not plane:
+                return f"{tag}, round {rnd}", 0, []
+            spots, stuck_video, stuck_other = plan_return_vias(board, VIDEO_NETS)
+            if stuck_video:
+                results.append(f"{tag} round {rnd}: no GND return via within {RETURN_MAX} mm "
+                               f"of {stuck_video}")
+                break  # a later round keeps these vias: start the next attempt
+            add_gnd_vias(board, spots)
+            return f"{tag}, round {rnd}", len(spots), stuck_other
         _clear_routes(board)
     raise RouteError("no complete routing in any attempt:\n" + "\n".join(results))
 
@@ -465,10 +515,7 @@ def route(project: Path, java: Path, jar: Path, layers: int) -> None:
     plane = layers == 4
     vias = stitch_gnd(board) if plane else 0
     dsn, ses = build / "carrier.dsn", build / "carrier.ses"
-    how = freeroute(board, java, jar, dsn, ses, layers, plane)
-    returns, no_room = 0, []
-    if plane:
-        returns, no_room = return_vias(board, {f"/{v.signal}" for v in design.VIDEO})
+    how, returns, no_room = freeroute(board, java, jar, dsn, ses, layers, plane)
     gnd_pour(board, pcbnew.F_Cu)
     gnd_pour(board, pcbnew.B_Cu)
     board.BuildConnectivity()

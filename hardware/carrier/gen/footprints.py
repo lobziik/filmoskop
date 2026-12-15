@@ -162,24 +162,25 @@ def evm_standoff() -> SList:
 
 TP_PAD = 1.5
 TP_SILK_R = 1.0  # silk inner edge 0.175 mm from the pad: JLC "Pad To Silkscreen" 0.15 mm
-TP_REF_Y = 1.8  # below the pad in this view; the flip to the bottom side puts it above
+TP_REF_Y = 1.8  # label below the pad in this view; the flip to the bottom side puts it above
 
 
 def test_point() -> SList:
-    """A round 1.5 mm SMD test pad with a JLC-sized silk ring and reference.
+    """A round 1.5 mm SMD test pad with a JLC-sized silk ring and its value on the silkscreen.
 
-    The reference is 1.0 mm text, about 3.9 mm wide for "TP12": design.py places test
-    points at 4.1 mm pitch so the references do not touch.
+    The value is the net label, 1.0 mm text, at most 4 characters (about 3.9 mm): design.py
+    places test points at 4.1 mm pitch so the labels do not touch.
     """
     eff = L("effects", L("font", L("size", 1, 1), L("thickness", SILK_W)))
-    ref = L("property", Str("Reference"), Str("REF**"), L("at", 0, TP_REF_Y, 0),
-            L("layer", Str("F.SilkS")), eff)
+    # The silkscreen shows the value (the net name from design.py); the reference stays on Fab.
+    value = L("property", Str("Value"), Str("TestPoint"), L("at", 0, TP_REF_Y, 0),
+              L("layer", Str("F.SilkS")), eff)
     return L("footprint", Str("TestPoint_D1.5"),
              L("version", 20241229), L("generator", Str("filmoskop_gen")),
              L("generator_version", Str("1")), L("layer", Str("F.Cu")),
              L("descr", Str("SMD test pad, 1.5 mm, silkscreen to JLC minimums")),
-             ref,
-             _text("Value", "TestPoint", 0, -TP_REF_Y, "F.Fab"),
+             _text("Reference", "REF**", 0, -TP_REF_Y, "F.Fab"),
+             value,
              _text("Footprint", "", 0, 0, "F.Fab", True),
              _text("Datasheet", "", 0, 0, "F.Fab", True),
              _text("Description", "", 0, 0, "F.Fab", True),

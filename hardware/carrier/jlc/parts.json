@@ -29,6 +29,15 @@
    "price": 0.0016,
    "description": "-55℃~+155℃ 100mW 100Ω 75V Thick Film Resistor ±1% ±100ppm/℃ 0603 Chip Resistor - Surface Mount ROHS"
   },
+  "C23140": {
+   "mfr": "0603WAF330JT5E",
+   "package": "0603",
+   "is_basic": true,
+   "is_preferred": false,
+   "stock": null,
+   "price": 0.0018,
+   "description": "-55℃~+155℃ 100mW 33Ω 75V Thick Film Resistor ±1% ±100ppm/℃ 0603 Chip Resistor - Surface Mount ROHS"
+  },
   "C14663": {
    "mfr": "CC0603KRX7R9BB104",
    "package": "0603",

@@ -26,8 +26,9 @@ class HandPartsError(RuntimeError):
 
 
 def hand_refs(parts: List[Part]) -> Set[str]:
-    """References that JLC does not place: through-hole parts and parts marked `hand`."""
-    return {p.ref for p in parts if p.in_bom and (p.hand or not is_smt(p.footprint))}
+    """Fitted references that JLC does not place: through-hole parts and parts marked `hand`."""
+    return {p.ref for p in parts
+            if p.in_bom and not p.dnp and (p.hand or not is_smt(p.footprint))}
 
 
 def check(parts: List[Part], path: Path) -> None:
